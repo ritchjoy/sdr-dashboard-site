@@ -543,7 +543,29 @@ const recentReviews = [
       ],
       "assigned": "2026-12-02T22:17:28.921Z"
     }
-  }
+  },
+  {
+  "id": "433588534970",
+  "callOnly": true,
+  "lead": "Silas Figueroa",
+  "rep": "Alvin",
+  "date": "2026-12-03",
+  "type": "Outbound",
+  "source": "Unverified",
+  "parts": [
+    5,
+    2,
+    4,
+    4
+  ],
+  "fleet": "Four trucks (0:37–0:45).",
+  "role": "Fleet manager (0:49–1:01).",
+  "setup": "Drivers use GPS and route experience. Alvin repeated back reefer equipment and Motive ELD. Dispatch software was unverified.",
+  "demo": "Silas requested Monday. Alvin confirmed 9 a.m. Central and Silas agreed at 5:58. Attendance unverified.",
+  "pain": "At 2:51 Silas described wanting shorter routes and travel times. At 5:35 he identified finding good-paying loads as the main challenge. Alvin acknowledged it without asking how rates, deadhead miles, or time affected a recent load.",
+  "summary": "Alvin covered the discovery topics and secured a specific appointment. He offered to demonstrate extra miles on a route, but did not establish that routing costs were hurting this fleet or how the demo would address its freight-rate concern.",
+  "coach": "When Silas mentions good-paying loads, ask what made the last load unprofitable. If extra miles or travel time were a factor, agree to use that route in the demo."
+}
 ];
 
 'use strict';
@@ -581,6 +603,10 @@ function hubSpotCallId(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || !/^app(?:-[a-z]+\d+)?\.hubspot\.com$/.test(url.hostname)) return '';
+    if (/^\/contacts\/243345570\/record\/0-1\/\d+\/?$/.test(url.pathname)) {
+      const sidebar = url.searchParams.get('callSidebarOpen') || url.searchParams.get('callsidebaropen') || '';
+      return /^\d+$/.test(sidebar) ? sidebar : '';
+    }
     const match = url.pathname.match(/^\/(?:schedule-workspace\/243345570\/review\/0-48|calls\/243345570\/review)\/(\d+)\/?$/);
     return match ? match[1] : '';
   } catch {
@@ -632,7 +658,7 @@ function openSubmission(review) {
   byId('submission-title').textContent = review ? 'Add calls to this review' : 'Submit call for QA';
   byId('submission-context').textContent = review
     ? `${review.lead} · The original call is filled in. Paste each callback in the additional links field.`
-    : 'Use one request for the original call and any follow-ups with the same lead.';
+    : 'Submit the original call and any follow-ups once. Scores appear after manual QA review and publication.';
   byId('submission-fallback').href = url.href;
   url.searchParams.set('embed', 'true');
   const frame = byId('submission-frame');
