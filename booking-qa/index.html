@@ -50,6 +50,18 @@
 #track-feedback:empty {display:none}
 #shift-notice {color:var(--muted);margin-top:1rem}
 @media(max-width:650px){header{height:auto;flex-wrap:wrap}.dashboard-tabs{max-width:100%;flex-wrap:wrap}}
+.call-lookup{display:grid;gap:8px;margin:0 0 24px;padding:16px 18px;border:1px solid var(--border);border-radius:12px;background:white}
+.call-lookup label{font-weight:650}
+.lookup-controls{display:flex;flex-wrap:wrap;gap:8px}
+.lookup-controls input{flex:1 1 240px;min-width:0;padding:9px 11px;border:1px solid #c7d4d7;border-radius:7px;color:var(--navy)}
+.lookup-controls button{padding:9px 14px;border:1px solid var(--teal);border-radius:7px;background:var(--teal);color:white;font-weight:650}
+#lookup-status:empty{display:none}
+.call-lookup[hidden]{display:none}
+.call-lookup textarea{width:100%;font:inherit;padding:9px 11px;border:1px solid #c7d4d7;border-radius:7px;resize:vertical}
+.lookup-controls button:disabled{opacity:.6;cursor:wait}
+#submission .call-lookup{margin:12px 0 0}
+#submission .lookup-controls label{flex:1 1 200px}
+#submission .lookup-controls label input{display:block;width:100%;margin-top:4px}
 </style></head>
 <body><header><div class="brand"><span class="mark" aria-hidden="true">↗</span>Trucker Path</div><span class="divider"></span><span>SDR dashboard</span><div class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
   <button id="tab-qa" type="button" role="tab" aria-controls="qa" aria-selected="true">Call QA</button>
@@ -88,19 +100,39 @@
   <p class="performance-note">Each shift runs from 10 p.m. to before 7 a.m. Philippine time and uses its start date. Booked counts distinct deals created during the shift. Attended counts deals scheduled during the shift with Completed status. Each team total counts a deal once per metric. Show rate is attended divided by attended plus no-shows.</p>
 </section>
 <section id="qa" role="tabpanel" aria-labelledby="tab-qa" tabindex="0">
-<div class="intro"><div><h1>Call quality assurance</h1><p class="sub">Review booked demos, hear the lead’s pain and coach the next call.</p></div><div class="qa-actions"><button type="button" id="rubric">Scoring guide</button><span class="snapshot">Reviews through Dec 3, 2026</span></div></div>
+<div class="intro"><div><h1>Call quality assurance</h1><p class="sub">Review booked demos, hear the lead’s pain and coach the next call.</p></div><div class="qa-actions"><button type="button" id="rubric">Scoring guide</button><button id="invite-team" type="button" hidden>Share team scoring link</button><span class="snapshot"><span id="review-sync" role="status"></span></span></div></div>
 <div class="qa-submit"><button type="button" id="open-submission">Submit call for QA</button></div>
 <section class="metrics" id="metrics" aria-label="Filtered booking metrics"></section>
 <div class="toolbar" id="reviews"><div><p class="eyebrow">COACHING WORKSPACE</p><h2>Call reviews</h2></div><div class="filters"><label>SDR<select id="rep"></select></label><label>Week<select id="week"></select></label><label>Result<select id="result"></select></label><label>Call type<select id="type"></select></label></div></div>
 <div class="workspace"><aside><div class="queueHead"><h3>Call list</h3><span id="count"></span></div><label class="search"><span aria-hidden="true">⌕</span><input id="query" type="search" aria-label="Search by HubSpot call link, call ID, lead or SDR" placeholder="Paste call link or search"></label><div id="list"></div></aside><article id="detail" aria-label="Selected call review"></article></div></section></main>
 <dialog id="submission" aria-labelledby="submission-title">
-  <form method="dialog"><button class="close" aria-label="Close submission form">×</button></form>
+  <form method="dialog"><button class="close" aria-label="Close scoring form">×</button></form>
   <h2 id="submission-title">Submit call for QA</h2>
-  <p id="submission-context"></p>
-  <iframe id="submission-frame" title="Team call QA submission form" referrerpolicy="no-referrer"></iframe>
-  <a id="submission-fallback" class="external" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=oIetm0uHN0ejehF4t-a9B2yuf8rVXrZGm7xR5a_7ae9UM1VJRzdXRUEzVkk4TTRXSTZQNThESzMxOC4u" target="_blank" rel="noopener noreferrer">Open form in a separate tab</a>
+  <p>Check the HubSpot call link for a saved review. For a new score, paste the call transcript.</p>
+<form id="call-lookup" class="call-lookup" aria-label="Check QA score">
+  <label for="call-link">HubSpot call link</label>
+  <div class="lookup-controls">
+    <input id="call-link" type="text" inputmode="url" autocomplete="off" spellcheck="false" required placeholder="Paste a HubSpot call link">
+    <button type="submit">Check score</button>
+  </div>
+  <p id="lookup-status" class="minor" role="status"></p>
+</form>
+<form id="transcript-form" class="call-lookup" aria-label="Score new call" hidden>
+  <div class="lookup-controls">
+    <label>Lead name or company (optional)<input id="booking-lead" type="text" maxlength="100"></label>
+    <label>SDR (if scoring for someone else)<input id="booking-rep" type="text" maxlength="100" placeholder="Enter your name"></label>
+  </div>
+  <label for="callback-links">Additional HubSpot call links (optional, one per line)</label>
+  <textarea id="callback-links" rows="2" maxlength="4000"></textarea>
+  <label for="call-transcript">Call transcript</label>
+  <textarea id="call-transcript" rows="7" maxlength="40000" minlength="20" required placeholder="Paste the original transcript and any follow-up transcripts in call order"></textarea>
+  <p class="minor">Scoring sends the transcript to Claude and uses API credits. The dashboard saves the result by call ID.</p>
+  <div class="lookup-controls"><button type="submit">Score call</button></div>
+</form>
+<section id="new-score" class="call-lookup" aria-live="polite" hidden></section>
 </dialog>
-<dialog id="guide"><form method="dialog"><button class="close" aria-label="Close scoring guide">×</button></form><p class="eyebrow">BOOKING RUBRIC</p><h2>Scoring guide</h2><p>The original dashboard grades each area out of five and weights it toward the overall score.</p><div id="weights"></div><h3>What earns a pass?</h3><p>Ask all five script questions and uncover a lead-stated operational pain rated at least 3/5. A strong overall score alone can still result in a failed booking.</p><p>Disqualified bookings are excluded from the pass-rate denominator. Confirmation-only calls and bookings missing their discovery transcript appear as ungraded. They are excluded from all score metrics. Provisional grades use a summary or a partial transcript.</p></dialog><script>/* Graded reviews transcribed from the team's Nov 23 Call QA report.
+<dialog id="invite-dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Team scoring link</h2><p>Share this link privately with your SDRs. It gives access to coaching details and call submissions for 30 days.</p><label>GitHub team link<input id="invite-url" type="text" readonly style="width:100%"></label><label>Hosted team link<input id="invite-hosted-url" type="text" readonly style="width:100%"></label></dialog>
+<dialog id="guide"><form method="dialog"><button class="close" aria-label="Close scoring guide">×</button></form><p class="eyebrow">BOOKING RUBRIC</p><h2>Scoring guide</h2><h3>New AI reviews</h3><p>Lead sentiment and pain account for 40% of the grade. Active qualification accounts for 30%, current setup for 15%, and next step for 15%.</p><p>A pass requires at least 3/5 in both lead sentiment and pain and active qualification. A weak connection between the pain and the next step belongs in coaching feedback.</p><h3>Previously published reviews</h3><div id="weights"></div><p>These reviews used the five-question checklist and a lead pain threshold of 3/5.</p><p>Disqualified bookings are excluded from the pass-rate denominator. Confirmation-only calls and bookings missing their discovery transcript appear as ungraded. They are excluded from all score metrics. Provisional grades use a summary or a partial transcript.</p></dialog><script>/* Graded reviews transcribed from the team's Nov 23 Call QA report.
    Scores are the published grades, including its rounding conventions. */
 const originalReviews = [
   ["429768270569","Daniel","Joshua",23,"Inbound","PLG Partial Free Trial",78,[5,3,4,4],"6 trucks","Owner / fleet manager","AM PM ELD, no TMS, Trucker Path on iPads and a custom dispatch website.","Nov 30 at noon ET. The agreed time matches HubSpot.","“I want to track the trucks going from A to Z where they are, how they're going.”","Joshua confirmed all five questions, the meeting time, time zone and email.","Ask what lack of desktop visibility costs in calls or delays. Confirm who else should attend."],
@@ -627,13 +659,18 @@ const additions = recentReviews.map(r => {
   const result = !r.parts ? 'Ungraded' : r.override || (r.parts[0]===5 && r.parts[1]>=3 ? 'Passed' : 'Failed');
   return {...r,score,result};
 });
-const reviews = [...additions.reverse(),...originalReviews]
+const publishedReviews = [...additions.reverse(),...originalReviews]
   .map(r => ({...r,week:weekOf(r.date)}))
   .sort((a,b)=>b.date.localeCompare(a.date));
+const aiReviews = new Map();
+let reviews = publishedReviews;
 const unique = field => [...new Set(reviews.map(r => r[field]))].sort();
 const selectOptions = (id, label, values) => {
-  byId(id).add(new Option(label,''));
-  values.forEach(value => byId(id).add(new Option(id === 'week' ? 'Week of '+formatDate(value) : value, value)));
+  const select = byId(id);
+  const selectedValue = select.value;
+  select.replaceChildren(new Option(label,''));
+  values.forEach(value => select.add(new Option(id === 'week' ? 'Week of '+formatDate(value) : value, value)));
+  select.value = values.includes(selectedValue) ? selectedValue : '';
 };
 selectOptions('rep','All SDRs',unique('rep'));
 selectOptions('week','All weeks',unique('week').reverse());
@@ -645,22 +682,24 @@ function hubSpotCallId(value) {
   try {
     const url = new URL(value);
     if (url.protocol !== 'https:' || !/^app(?:-[a-z]+\d+)?\.hubspot\.com$/.test(url.hostname)) return '';
-    if (/^\/contacts\/243345570\/record\/0-1\/\d+\/?$/.test(url.pathname)) {
-      const sidebar = url.searchParams.get('callSidebarOpen') || url.searchParams.get('callsidebaropen') || '';
-      return /^\d+$/.test(sidebar) ? sidebar : '';
-    }
-    const match = url.pathname.match(/^\/(?:schedule-workspace\/243345570\/review\/0-48|calls\/243345570\/review)\/(\d+)\/?$/);
-    return match ? match[1] : '';
+    const direct = url.pathname.match(/^\/(?:calls\/243345570\/review|schedule-workspace\/243345570\/review\/0-48|contacts\/243345570\/record\/0-48)\/(\d+)\/?$/);
+    if (direct) return direct[1];
+    if (!/^\/contacts\/243345570\/record\/0-1\/\d+\/?$/.test(url.pathname)) return '';
+    const sidebar = url.searchParams.get('callSidebarOpen') || url.searchParams.get('callsidebaropen') || '';
+    return /^\d+$/.test(sidebar) ? sidebar : '';
   } catch {
     return '';
   }
+}
+function matchesCall(review, id) {
+  return String(review.id) === id || String(review.related?.[0] || '') === id || Boolean(review.relatedIds?.includes(id));
 }
 const filtered = () => {
   const query = byId('query').value.trim().toLowerCase();
   const id = hubSpotCallId(query);
   return reviews.filter(r => ['rep','week','result','type'].every(key =>
     !byId(key).value || String(r[key]) === byId(key).value
-  ) && (id ? (String(r.id) === id || String(r.related?.[0] || '') === id) : (r.lead+' '+r.rep).toLowerCase().includes(query)));
+  ) && (id ? matchesCall(r, id) : (r.lead+' '+r.rep).toLowerCase().includes(query)));
 };
 function renderMetrics(listed) {
   const rows = listed.filter(r => !r.callOnly);
@@ -690,29 +729,40 @@ function failureExplanation(review) {
     <p>${escapeText(evidence)}</p>
     ${review.provisional ? '<small>Provisional grade based on the available evidence.</small>' : ''}</section>`;
 }
-const formUrl = byId('submission-fallback').href;
-function openSubmission(review) {
-  const url = new URL(formUrl);
-  if (review) {
-    const originalCall = `https://app.hubspot.com/calls/243345570/review/${review.id}`;
-    url.searchParams.set('rbd42568c8799446aa2fb0c7ca6b0dc8b', originalCall);
-  }
-  byId('submission-title').textContent = review ? 'Add calls to this review' : 'Submit call for QA';
-  byId('submission-context').textContent = review
-    ? `${review.lead} · The original call is filled in. Add any callbacks, then submit the form.`
-    : 'Submit the original call and any follow-ups once. Scores appear after manual QA review and publication.';
-  byId('submission-fallback').href = url.href;
-  url.searchParams.set('embed', 'true');
-  const frame = byId('submission-frame');
-  if (frame.src !== url.href) frame.src = url.href;
+byId('open-submission').onclick = () => {
   byId('submission').showModal();
+  byId('call-link').focus();
+};
+function openFollowUp(review) {
+  byId('submission').showModal();
+  byId('call-link').value = review.id;
+  if (!lastTeamAccess) {
+    byId('transcript-form').hidden = true;
+    byId('new-score').hidden = true;
+    byId('lookup-status').textContent = 'Open the private team link from Ritch to add follow-up calls.';
+    return;
+  }
+  ++lookupRequest;
+  checkedCallId = review.id;
+  byId('booking-lead').value = review.missingLead ? '' : review.lead;
+  byId('booking-rep').value = review.rep;
+  byId('callback-links').value = '';
+  byId('callback-links').required = true;
+  transcriptBox.value = '';
+  transcriptForm.hidden = false;
+  newScore.hidden = true;
+  lookupStatus.textContent = 'Add the new call link and paste the original and follow-up transcripts in call order.';
+  byId('callback-links').focus();
 }
-byId('open-submission').onclick = () => openSubmission();
 function renderDetails(r){
   const e=escapeText;
   if(!r){
     byId('detail').innerHTML='<div class="empty"><h3>No matching reviews</h3><p>Clear filters to check again. For an unreviewed call, use Submit call for QA.</p><button class="reset" id="clear">Clear filters</button></div>';
     byId('clear').onclick=()=>{['rep','week','result','type','query'].forEach(k=>byId(k).value='');render();};
+    return;
+  }
+  if (r.ai) {
+    renderAiDetails(r);
     return;
   }
   const facts=[['Fleet',r.fleet],['Position',r.role],['Current setup',r.setup],['Demo commitment',r.demo]];
@@ -732,16 +782,16 @@ function renderDetails(r){
     <section class="section"><a class="external" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${r.id}?utm_source=chatgpt&utm_medium=referral">Open call in HubSpot</a>
     ${r.related ? ` · <a class="external" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${r.related[0]}?utm_source=chatgpt&utm_medium=referral">${e(r.related[1])}</a>` : ''}
     ${r.dealId ? ` · <a class="external" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/contacts/243345570/record/0-3/${r.dealId}?utm_source=chatgpt&utm_medium=referral">Open deal</a>` : ''}
-    <p><button id="add-calls" type="button" class="reset">Add calls to this review</button></p>
+    <p><button type="button" class="reset" id="attach-followup">Add follow-up call</button></p>
     <p class="minor">Recording and transcript access depends on the call and your HubSpot permissions.</p></section>`;
-  byId('add-calls').onclick = () => openSubmission(r);
+  byId('attach-followup').onclick = () => openFollowUp(r);
 }
 function render(){
   const rows=filtered();
   if(!rows.some(r=>r.id===selected)) selected=rows[0]?.id;
   renderMetrics(rows);
   byId('count').textContent=rows.length+' of '+reviews.length;
-  byId('list').innerHTML=rows.map(r=>`<button class="row" data-id="${r.id}" aria-current="${selected===r.id}"><b>${escapeText(r.lead)}</b><strong>${r.score ?? "—"}</strong><small>${escapeText(r.rep)} · ${formatDate(r.date)} · ${r.result}</small></button>`).join('');
+  byId('list').innerHTML=rows.map(r=>`<button class="row" data-id="${r.id}" aria-current="${selected===r.id}"><b>${escapeText(r.lead)}</b><strong>${r.score ?? "—"}</strong><small>${escapeText(r.rep)} · ${r.ai ? 'Scored ' : ''}${formatDate(r.date)} · ${r.result}</small></button>`).join('');
   renderDetails(rows.find(r=>r.id===selected));
 }
 byId('list').addEventListener('click',event=>{
@@ -759,9 +809,297 @@ byId('query').addEventListener('input',()=>{
   }
   render();
 });
+const lookupStatus = byId('lookup-status');
+const transcriptForm = byId('transcript-form');
+const transcriptBox = byId('call-transcript');
+const newScore = byId('new-score');
+let checkedCallId = '';
+let lookupRequest = 0;
+let syncingReviews = false;
+let lastTeamAccess;
+const qaOrigin = 'https://trucker-path-booking-qa.moatable-7580.chatgpt.site';
+let teamAccessToken = '';
+function qaFetch(path, options = {}) {
+  const headers = new Headers(options.headers);
+  if (teamAccessToken) headers.set('Authorization','Bearer ' + teamAccessToken);
+  return fetch(new URL(path, qaOrigin), {...options, headers, credentials:'omit', referrerPolicy:'no-referrer'});
+}
+async function startQa() {
+  const invite = /^#team=([a-f0-9]{64})$/.exec(location.hash);
+  if (invite) {
+    teamAccessToken = invite[1];
+    history.replaceState(null,'',location.pathname + location.search + '#qa');
+  }
+  await syncSavedReviews();
+  const params = new URLSearchParams(location.search);
+  const id = params.get('review');
+  if (id && /^\d{1,24}$/.test(id)) {
+    byId('open-submission').click();
+    byId('call-link').value = id;
+    byId('call-lookup').requestSubmit();
+  }
+}
+
+function saveAiReview(id, grade) {
+  const prior = publishedReviews.find(review => matchesCall(review,id));
+  if (prior?.parts && !grade.relatedIds?.length && !grade.hasFollowUp) return false;
+  const date = new Date(grade.scoredAt).toISOString().slice(0, 10);
+  aiReviews.set(id, {
+    ...grade,
+    id,
+    date,
+    week: weekOf(date),
+    ai: true,
+    callOnly: prior ? Boolean(prior.callOnly) : true,
+    originalScore: prior?.score,
+    summaryOnly: Boolean(grade.summaryOnly),
+    lead: prior?.lead || grade.lead || 'HubSpot call ' + id,
+    missingLead: !grade.lead,
+    rep: grade.rep || 'SDR unspecified',
+    type: 'Unspecified',
+  });
+  return true;
+}
+
+function refreshReviewList() {
+  reviews = [
+    ...aiReviews.values(),
+    ...publishedReviews.filter(review => !aiReviews.has(String(review.id))),
+  ].sort((a, b) => b.date.localeCompare(a.date) || (b.scoredAt || 0) - (a.scoredAt || 0));
+  selectOptions('rep', 'All SDRs', unique('rep'));
+  selectOptions('week', 'All weeks', unique('week').reverse());
+  selectOptions('type', 'All call types', unique('type'));
+  render();
+  if (!byId('shift').hidden) drawTrackedCalls();
+}
+
+async function syncSavedReviews() {
+  if (syncingReviews) return;
+  syncingReviews = true;
+  const status = byId('review-sync');
+  try {
+    let after = '';
+    let changed = false;
+    do {
+      const response = await qaFetch('/api/qa/reviews?after=' + encodeURIComponent(after));
+      if (!response.ok) throw new Error('Unable to load saved reviews.');
+      const page = await response.json();
+      byId('invite-team').hidden = !page.manager;
+      if (!after && (typeof lastTeamAccess === 'boolean' && lastTeamAccess !== page.team)) { aiReviews.clear(); changed = true; }
+      lastTeamAccess = page.team;
+      if (teamAccessToken && !page.team) { teamAccessToken = ''; throw Error('The team scoring link expired. Ask Ritch for a fresh link.'); }
+      for (const {id, grade} of page.reviews) {
+        if (!aiReviews.has(id) || aiReviews.get(id).scoredAt !== grade.scoredAt || (aiReviews.get(id).missingLead && grade.lead)) {
+          changed = saveAiReview(id, grade) || changed;
+        }
+      }
+      after = page.next;
+    } while (after);
+    if (changed) refreshReviewList();
+    status.textContent = '';
+  } catch (error) {
+    status.textContent = 'Showing the reviews already loaded. ' + (error.message.includes('expired') ? error.message : 'Shared reviews could not refresh. Reopen Call QA to retry.');
+  } finally {
+    syncingReviews = false;
+  }
+}
+
+function gradeBreakdown(grade) {
+  const labels = ['Active qualification', 'Lead sentiment and pain', 'Current setup', 'Next step'];
+  return grade.parts
+    ? `<dl class="facts">${labels.map((label, i) => `<div><dt>${label}</dt><dd>${escapeText(grade.parts[i])}/5</dd></div>`).join('')}</dl>`
+    : '';
+}
+
+function renderAiDetails(review) {
+  const e = escapeText;
+  byId('detail').innerHTML = `<div class="detailHead"><div>
+    <span class="tag ${review.result.toLowerCase()}">${e(review.result)}</span>
+    <h2>${e(review.lead)}</h2><p class="minor">${e(review.rep)} · Scored ${formatDate(review.date, true)} · ${review.callOnly ? 'Call-only QA' : 'Booking QA'}</p></div>
+    ${review.parts ? `<div class="total"><b>${e(review.score)}</b><small>/ 100</small></div>` : ''}</div>
+    ${review.missingLead ? `<form class="section" id="add-lead-name">
+      <label for="review-lead-name">Lead name or company</label>
+      <div class="lookup-controls"><input id="review-lead-name" required maxlength="100" type="text">
+        <button type="submit">Save name</button></div>
+      <p id="lead-name-status" class="minor" role="status"></p>
+    </form>` : ''}
+    <section class="section"><h3>QA reason</h3><p>${e(review.reason)}</p></section>
+    <section class="section">${gradeBreakdown(review)}
+    <div class="coach"><h3>Coaching opportunity</h3><p>${e(review.coaching)}</p></div>
+    <a class="external" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${review.id}">Open call in HubSpot</a></section>`;
+  if (review.summaryOnly) {
+    byId('detail').innerHTML = `<div class="detailHead"><div><span class="tag">${e(review.result)}</span><h2>${e(review.lead)}</h2><p>${e(formatDate(review.date,true))} · Call-only QA</p></div><div class="total"><b>${e(review.score ?? '—')}</b><small>/ 100</small></div></div><section class="section"><h3>QA reason</h3><p>${e(review.reason)}</p>${gradeBreakdown(review)}<p>Open the team scoring link from Ritch for call details and coaching.</p></section>`;
+    return;
+  }
+  const attach = document.createElement('button');
+  attach.type = 'button';
+  attach.className = 'reset';
+  attach.textContent = 'Add follow-up call';
+  const section = byId('detail').lastElementChild;
+  section.append(attach);
+  attach.onclick = () => openFollowUp(review);
+  if (review.originalScore != null) {
+    const historical = document.createElement('p');
+    historical.textContent = 'Original published score: ' + review.originalScore + '/100.';
+    section.append(historical);
+  }
+  const form = byId('add-lead-name');
+  if (!form) return;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const field = byId('review-lead-name');
+    const status = byId('lead-name-status');
+    const button = form.querySelector('button');
+    const lead = field.value.trim();
+    if (!lead) {
+      status.textContent = 'Enter a lead name.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Saving the lead name…';
+    try {
+      const response = await qaFetch('/api/qa/' + review.id, {
+        method: 'PATCH',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({lead}),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      saveAiReview(review.id, data.grade);
+      refreshReviewList();
+    } catch (error) {
+      status.textContent = error.message || 'Could not save the lead name.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+
+function showNewScore(id, grade) {
+  saveAiReview(id, grade);
+  selected = id;
+  byId('query').value = '';
+  refreshReviewList();
+  newScore.hidden = false;
+  transcriptForm.hidden = true;
+  transcriptBox.value = '';
+  lookupStatus.textContent = 'Saved to Call reviews.';
+  const result = grade.score === null ? grade.result : grade.score + '/100 · ' + grade.result;
+  newScore.innerHTML = `<h3>${escapeText(result)}</h3><p>${escapeText(grade.reason)}</p>
+    ${gradeBreakdown(grade)}<p><strong>Coaching opportunity</strong> ${escapeText(grade.coaching)}</p>
+    <button type="button" class="reset" id="view-saved-review">View in Call reviews</button>`;
+  byId('view-saved-review').onclick = () => {
+    byId('submission').close();
+    byId('detail').scrollIntoView({block: 'nearest'});
+  };
+}
+
+byId('call-lookup').addEventListener('submit', async event => {
+  event.preventDefault();
+  const id = hubSpotCallId(byId('call-link').value.trim());
+  const requestNumber = ++lookupRequest;
+  checkedCallId = '';
+  transcriptBox.value = '';
+  byId('booking-lead').value = '';
+  byId('booking-rep').value = '';
+  byId('callback-links').required = false;
+  byId('callback-links').value = '';
+  transcriptForm.hidden = true;
+  newScore.hidden = true;
+  if (!id) {
+    lookupStatus.textContent = 'Enter a direct HubSpot link to a call or a call ID.';
+    return;
+  }
+  const matches = reviews.filter(review => matchesCall(review, id));
+  const match = matches.find(review => String(review.id) === id && review.parts)
+    || matches.find(review => review.parts) || matches[0];
+  for (const field of ['rep', 'week', 'result', 'type']) byId(field).value = '';
+  byId('query').value = id;
+  selected = match?.id;
+  render();
+  if (match?.parts) {
+    lookupStatus.textContent = `Saved QA review: ${match.score}/100 · ${match.result}.`;
+    byId('submission').close();
+    byId('detail').scrollIntoView({block: 'nearest'});
+    return;
+  }
+  lookupStatus.textContent = 'Checking for a saved score…';
+  try {
+    const response = await qaFetch('/api/qa/' + id);
+    const data = await response.json();
+    if (requestNumber !== lookupRequest) return;
+    if (!response.ok) throw new Error(data.message);
+    if (data.publicReview) {
+      const review = data.publicReview;
+      saveAiReview(review.id,review.grade);
+      byId('query').value = '';
+      selected = review.id;
+      refreshReviewList();
+      byId('submission').close();
+      byId('detail').scrollIntoView({block:'nearest'});
+    } else if (data.teamRequired) {
+      lookupStatus.textContent = 'No saved score. Open the team scoring link from Ritch to paste the transcript. No ChatGPT account is needed with that link.';
+    } else if (data.grade) {
+      showNewScore(data.id || id, data.grade);
+    } else if (data.canScore) {
+      lookupStatus.textContent = 'No saved score yet. Paste the call transcript to score it.';
+      checkedCallId = id;
+      transcriptForm.hidden = false;
+      transcriptBox.focus();
+    } else {
+      lookupStatus.textContent = 'No saved score yet. New scoring is pending setup.';
+    }
+  } catch (error) {
+    if (requestNumber === lookupRequest) lookupStatus.textContent = error.message || 'Could not check the score.';
+  }
+});
+transcriptForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!checkedCallId) return;
+  const requestNumber = lookupRequest;
+  const callId = checkedCallId;
+  const button = transcriptForm.querySelector('button');
+  const links = byId('callback-links').value.trim();
+  const relatedIds = links ? links.split(/\r?\n/).map(line => hubSpotCallId(line.trim())) : [];
+  if (relatedIds.some(id => !id) || relatedIds.length > 12) {
+    lookupStatus.textContent = 'Enter up to 12 valid additional HubSpot call links, one per line.';
+    return;
+  }
+  button.disabled = true;
+  lookupStatus.textContent = 'Scoring the call…';
+  try {
+    const response = await qaFetch('/api/qa/' + callId, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        transcript: transcriptBox.value,
+        relatedIds,
+        lead: byId('booking-lead').value,
+        rep: byId('booking-rep').value,
+      }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message);
+    if (requestNumber === lookupRequest) {
+      showNewScore(callId, data.grade);
+    } else {
+      saveAiReview(callId, data.grade);
+      refreshReviewList();
+    }
+  } catch (error) {
+    if (requestNumber === lookupRequest) lookupStatus.textContent = error.message || 'Could not score the call.';
+  } finally {
+    button.disabled = false;
+  }
+});
 byId('weights').innerHTML=dimensions.map(([name,weight])=>`<div class="weights"><b>${name}</b><span>${weight}%</span></div>`).join('');
 byId('rubric').onclick=()=>byId('guide').showModal();
 render();
+void startQa().catch(error => { byId('review-sync').textContent = error.message; });
+window.addEventListener('focus', () => void syncSavedReviews());
+window.setInterval(() => {
+  if (document.visibilityState === 'visible' && !byId('qa').hidden) void syncSavedReviews();
+}, 30000);
 
 const sectionTabs = [...document.querySelectorAll('.dashboard-tabs [role="tab"]')];
 function syncSection() {
@@ -774,6 +1112,7 @@ function syncSection() {
     tab.tabIndex = current ? 0 : -1;
   }
   if (active === 'shift') drawTrackedCalls();
+  if (active === 'qa') void syncSavedReviews();
 }
 function activateTab(tab) {
   const hash = '#' + tab.getAttribute('aria-controls');
@@ -810,14 +1149,22 @@ function readTrackedCalls() {
   } catch { /* Tracking still works in this tab when storage is unavailable. */ }
 }
 readTrackedCalls();
+function openSubmission(review) {
+  activateTab(byId('tab-qa'));
+  byId('open-submission').click();
+  if (review?.id) {
+    byId('call-link').value = review.id;
+    byId('call-lookup').requestSubmit();
+  }
+}
 function drawTrackedCalls() {
   const body = byId('shift-rows');
   body.replaceChildren();
   for (const id of trackedCalls) {
-    const review = recentByCall.get(id);
+    const review = reviews.find(row => matchesCall(row,id)) || recentByCall.get(id);
     const tr = body.insertRow();
     const label = review?.lead || 'Call ' + id;
-    for (const value of [label,review?.rep || '—',review?.result || 'Awaiting published review',review?.score != null ? review.score + '/100' : '—']) tr.insertCell().textContent = value;
+    for (const value of [label,review?.rep || '—',review?.result || 'Check shared QA',review?.score != null ? review.score + '/100' : '—']) tr.insertCell().textContent = value;
     const actions = tr.insertCell();
     if (review) {
       const link = document.createElement('a');
@@ -827,7 +1174,7 @@ function drawTrackedCalls() {
     }
     const callback = document.createElement('button');
     callback.type = 'button';
-    callback.textContent = 'Add callback';
+    callback.textContent = 'Check score / add callback';
     callback.onclick = () => openSubmission({id:review?.id || id,lead:label});
     actions.append(callback);
     const remove = document.createElement('button');
@@ -842,7 +1189,7 @@ function drawTrackedCalls() {
     };
     actions.append(remove);
   }
-  byId('shift-notice').textContent = trackedCalls.length ? 'Tracking starts when you add a link here. Microsoft Forms confirms receipt after you submit.' : 'No tracked calls on this device yet.';
+  byId('shift-notice').textContent = trackedCalls.length ? 'Tracked links stay on this device. Check score opens the shared call review.' : 'No tracked calls on this device yet.';
 }
 function saveTrackedCalls() {
   try { localStorage.setItem(trackKey, JSON.stringify(trackedCalls)); }
@@ -854,7 +1201,7 @@ byId('track-form').onsubmit = event => {
   const id = hubSpotCallId(input.value.trim());
   if (!id) { byId('track-feedback').textContent = 'Enter a HubSpot call review link or call ID from the team account.'; input.focus(); return; }
   readTrackedCalls();
-  const review = recentByCall.get(id);
+  const review = reviews.find(row => matchesCall(row,id)) || recentByCall.get(id);
   const primary = String(review?.id || id);
   trackedCalls = [primary,...trackedCalls.filter(item => item !== primary && item !== id)];
   byId('track-feedback').textContent = 'Tracking this call on this device.';
@@ -864,7 +1211,7 @@ byId('track-form').onsubmit = event => {
   if (event.submitter?.id !== 'track-only') openSubmission({id:primary,lead:review?.lead || 'Call ' + primary});
 };
 window.addEventListener('storage', event => { if (event.key === trackKey || event.key === null) { readTrackedCalls(); drawTrackedCalls(); } });
-byId('shift-refresh').onclick = () => location.reload();
+byId('shift-refresh').onclick = async () => { await syncSavedReviews(); drawTrackedCalls(); };
 const linkedReview = new URLSearchParams(location.search).get('review');
 if (location.hash === '#qa' && recentByCall.has(linkedReview)) {
   byId('query').value = linkedReview;
