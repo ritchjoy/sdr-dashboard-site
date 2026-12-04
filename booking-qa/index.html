@@ -39,12 +39,32 @@
 .performance-table th:first-child { text-align: left; }
 .performance-table thead, .performance-table tfoot { background: #eff6f4; }
 @media(max-width:650px) { .performance-filters label { min-width: 0; } .performance-filters input { width: 100%; } }
+#shift button {cursor:pointer;font:inherit;padding:.55rem .85rem;border-radius:.5rem;border:1px solid var(--border);background:white;color:var(--ink)}
+#shift #track-submit {background:var(--teal);color:white;font-weight:700}
+#shift .performance-table th,#shift .performance-table td {text-align:left}
+#shift td:last-child {white-space:nowrap}
+#shift td a {margin-right:.5rem}
+#track-form {display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;margin-top:1rem}
+#track-link {flex:1 1 16rem;min-width:10rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.5rem;font:inherit}
+#shift td button+button {margin-left:.4rem}
+#track-feedback:empty {display:none}
+#shift-notice {color:var(--muted);margin-top:1rem}
+@media(max-width:650px){header{height:auto;flex-wrap:wrap}.dashboard-tabs{max-width:100%;flex-wrap:wrap}}
 </style></head>
 <body><header><div class="brand"><span class="mark" aria-hidden="true">↗</span>Trucker Path</div><span class="divider"></span><span>SDR dashboard</span><div class="dashboard-tabs" role="tablist" aria-label="Dashboard sections">
   <button id="tab-qa" type="button" role="tab" aria-controls="qa" aria-selected="true">Call QA</button>
   <button id="tab-performance" type="button" role="tab" aria-controls="performance" aria-selected="false" tabindex="-1">Performance</button>
+  <button id="tab-shift" type="button" role="tab" aria-controls="shift" aria-selected="false" tabindex="-1">My Shift</button>
 </div></header>
 <main>
+<section id="shift" role="tabpanel" aria-labelledby="tab-shift" tabindex="0" hidden>
+  <div class="intro"><div><h1>My QA submissions</h1><p class="sub">Track calls on this device. New scores appear here after the review is published.</p></div></div>
+  <form id="track-form"><label for="track-link">HubSpot call link</label><input id="track-link" type="text" required placeholder="Paste the original HubSpot call link"><button type="submit" id="track-submit">Track and submit for QA</button><button type="submit" id="track-only">Track an existing call</button></form>
+  <p id="track-feedback" role="status"></p>
+  <div class="toolbar"><h2>Tracked calls</h2><button type="button" id="shift-refresh">Refresh scores</button></div>
+  <div class="performance-table" role="region" aria-label="Tracked QA submissions" tabindex="0"><table><thead><tr><th scope="col">Lead or call</th><th scope="col">SDR</th><th scope="col">Review status</th><th scope="col">Score</th><th scope="col">Actions</th></tr></thead><tbody id="shift-rows"></tbody></table></div>
+  <p id="shift-notice" role="status"></p>
+</section>
 <section id="performance" role="tabpanel" aria-labelledby="tab-performance" tabindex="0" hidden>
   <div class="intro"><div><h1 id="performance-heading">SDR performance</h1><p class="sub">Demo outcomes by scheduled date and deal collaborator.</p></div><span class="snapshot">HubSpot Deals · Dec 3, 2026 snapshot</span></div>
   <div class="performance-filters filters">
@@ -679,7 +699,7 @@ function openSubmission(review) {
   }
   byId('submission-title').textContent = review ? 'Add calls to this review' : 'Submit call for QA';
   byId('submission-context').textContent = review
-    ? `${review.lead} · The original call is filled in. Paste each callback in the additional links field.`
+    ? `${review.lead} · The original call is filled in. Add any callbacks, then submit the form.`
     : 'Submit the original call and any follow-ups once. Scores appear after manual QA review and publication.';
   byId('submission-fallback').href = url.href;
   url.searchParams.set('embed', 'true');
@@ -745,7 +765,7 @@ render();
 
 const sectionTabs = [...document.querySelectorAll('.dashboard-tabs [role="tab"]')];
 function syncSection() {
-  const active = location.hash === '#performance' ? 'performance' : 'qa';
+  const active = sectionTabs.find(tab => '#' + tab.getAttribute('aria-controls') === location.hash)?.getAttribute('aria-controls') || 'qa';
   for (const tab of sectionTabs) {
     const panel = byId(tab.getAttribute('aria-controls'));
     const current = panel.id === active;
@@ -753,6 +773,7 @@ function syncSection() {
     tab.setAttribute('aria-selected', String(current));
     tab.tabIndex = current ? 0 : -1;
   }
+  if (active === 'shift') drawTrackedCalls();
 }
 function activateTab(tab) {
   const hash = '#' + tab.getAttribute('aria-controls');
@@ -774,6 +795,81 @@ for (const tab of sectionTabs) {
     activateTab(next);
     next.focus();
   });
+}
+const recentByCall = new Map();
+for (const review of reviews) {
+  recentByCall.set(String(review.id), review);
+  if (Array.isArray(review.related) && /^\d+$/.test(review.related[0])) recentByCall.set(String(review.related[0]),review);
+}
+const trackKey = 'sdr-call-qa-tracked-v1';
+let trackedCalls = [];
+function readTrackedCalls() {
+  try {
+    const value = JSON.parse(localStorage.getItem(trackKey) || '[]');
+    if (Array.isArray(value)) trackedCalls = [...new Set(value.filter(id => typeof id === 'string' && /^\d+$/.test(id)))];
+  } catch { /* Tracking still works in this tab when storage is unavailable. */ }
+}
+readTrackedCalls();
+function drawTrackedCalls() {
+  const body = byId('shift-rows');
+  body.replaceChildren();
+  for (const id of trackedCalls) {
+    const review = recentByCall.get(id);
+    const tr = body.insertRow();
+    const label = review?.lead || 'Call ' + id;
+    for (const value of [label,review?.rep || '—',review?.result || 'Awaiting published review',review?.score != null ? review.score + '/100' : '—']) tr.insertCell().textContent = value;
+    const actions = tr.insertCell();
+    if (review) {
+      const link = document.createElement('a');
+      link.href = '?review=' + encodeURIComponent(review.id) + '#qa';
+      link.textContent = 'View review';
+      actions.append(link, document.createTextNode(' '));
+    }
+    const callback = document.createElement('button');
+    callback.type = 'button';
+    callback.textContent = 'Add callback';
+    callback.onclick = () => openSubmission({id:review?.id || id,lead:label});
+    actions.append(callback);
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Untrack';
+    remove.setAttribute('aria-label','Stop tracking ' + label + ' on this device');
+    remove.onclick = () => {
+      readTrackedCalls();
+      trackedCalls = trackedCalls.filter(item => item !== id);
+      saveTrackedCalls();
+      drawTrackedCalls();
+    };
+    actions.append(remove);
+  }
+  byId('shift-notice').textContent = trackedCalls.length ? 'Tracking starts when you add a link here. Microsoft Forms confirms receipt after you submit.' : 'No tracked calls on this device yet.';
+}
+function saveTrackedCalls() {
+  try { localStorage.setItem(trackKey, JSON.stringify(trackedCalls)); }
+  catch { byId('track-feedback').textContent = 'Device storage is unavailable. This list lasts for this tab only.'; }
+}
+byId('track-form').onsubmit = event => {
+  event.preventDefault();
+  const input = byId('track-link');
+  const id = hubSpotCallId(input.value.trim());
+  if (!id) { byId('track-feedback').textContent = 'Enter a HubSpot call review link or call ID from the team account.'; input.focus(); return; }
+  readTrackedCalls();
+  const review = recentByCall.get(id);
+  const primary = String(review?.id || id);
+  trackedCalls = [primary,...trackedCalls.filter(item => item !== primary && item !== id)];
+  byId('track-feedback').textContent = 'Tracking this call on this device.';
+  saveTrackedCalls();
+  input.value = '';
+  drawTrackedCalls();
+  if (event.submitter?.id !== 'track-only') openSubmission({id:primary,lead:review?.lead || 'Call ' + primary});
+};
+window.addEventListener('storage', event => { if (event.key === trackKey || event.key === null) { readTrackedCalls(); drawTrackedCalls(); } });
+byId('shift-refresh').onclick = () => location.reload();
+const linkedReview = new URLSearchParams(location.search).get('review');
+if (location.hash === '#qa' && recentByCall.has(linkedReview)) {
+  byId('query').value = linkedReview;
+  selected = linkedReview;
+  render();
 }
 window.addEventListener('popstate', syncSection);
 window.addEventListener('hashchange', syncSection);
