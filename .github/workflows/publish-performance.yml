@@ -1,0 +1,66 @@
+name: Publish SDR performance snapshot
+
+# Started once an hour by Ritch's scheduled Claude task with the latest
+# aggregate shift totals. The input holds counts only: no deal names,
+# customer details, or HubSpot IDs.
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: Aggregate shift metrics JSON
+        required: true
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-performance
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and write booking-qa/performance.json
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          from datetime import datetime
+          path = "booking-qa/performance.json"
+          new = json.loads(os.environ["SNAPSHOT"])
+          if set(new) != {"asOf", "from", "reps", "statuses", "rows"}:
+              sys.exit("Unexpected fields in snapshot")
+          datetime.fromisoformat(new["asOf"].replace("Z", "+00:00"))
+          reps, statuses = set(new["reps"]), set(new["statuses"])
+          if not all(isinstance(r, str) and len(r) < 40 for r in reps) or len(reps) > 20:
+              sys.exit("Invalid rep list")
+          day = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+          for row in new["rows"]:
+              d, kind, names, status, count = row
+              if not (day.match(d) and kind in ("booked", "demo") and set(names) <= reps
+                      and status in statuses and isinstance(count, int) and 0 < count < 1000):
+                  sys.exit(f"Invalid row: {row}")
+          old = json.load(open(path))
+          if old["asOf"] >= new["asOf"]:
+              print("Published data is already newer. Nothing to do.")
+              sys.exit(0)
+          with open(path, "w") as f:
+              json.dump(new, f, separators=(",", ":"))
+          print(f"Wrote {len(new['rows'])} rows as of {new['asOf']}")
+          PY
+      - name: Commit
+        run: |
+          if git diff --quiet; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Refresh aggregate SDR shift metrics"
+          git push
+      - name: Request a GitHub Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages builds from this push automatically"
