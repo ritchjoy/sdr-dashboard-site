@@ -818,7 +818,15 @@ let lookupRequest = 0;
 let syncingReviews = false;
 let lastTeamAccess;
 const qaOrigin = 'https://trucker-path-booking-qa.moatable-7580.chatgpt.site';
+const teamSessionKey = 'sdr-dashboard.booking-qa.team';
 let teamAccessToken = '';
+function rememberTeamAccess(token) {
+  teamAccessToken = token;
+  try {
+    if (token) sessionStorage.setItem(teamSessionKey, token);
+    else sessionStorage.removeItem(teamSessionKey);
+  } catch { /* The current page can still use the team link if tab storage is unavailable. */ }
+}
 function qaFetch(path, options = {}) {
   const headers = new Headers(options.headers);
   if (teamAccessToken) headers.set('Authorization','Bearer ' + teamAccessToken);
@@ -827,8 +835,13 @@ function qaFetch(path, options = {}) {
 async function startQa() {
   const invite = /^#team=([a-f0-9]{64})$/.exec(location.hash);
   if (invite) {
-    teamAccessToken = invite[1];
+    rememberTeamAccess(invite[1]);
     history.replaceState(null,'',location.pathname + location.search + '#qa');
+  } else {
+    try {
+      const saved = sessionStorage.getItem(teamSessionKey);
+      if (/^[a-f0-9]{64}$/.test(saved || '')) teamAccessToken = saved;
+    } catch { /* Tab storage may be disabled. */ }
   }
   await syncSavedReviews();
   const params = new URLSearchParams(location.search);
@@ -887,7 +900,12 @@ async function syncSavedReviews() {
       byId('invite-team').hidden = !page.manager;
       if (!after && (typeof lastTeamAccess === 'boolean' && lastTeamAccess !== page.team)) { aiReviews.clear(); changed = true; }
       lastTeamAccess = page.team;
-      if (teamAccessToken && !page.team) { teamAccessToken = ''; throw Error('The team scoring link expired. Ask Ritch for a fresh link.'); }
+      if (teamAccessToken && !page.team) {
+        rememberTeamAccess('');
+        aiReviews.clear();
+        refreshReviewList();
+        throw Error('The team scoring link expired. Ask Ritch for a fresh link.');
+      }
       for (const {id, grade} of page.reviews) {
         if (!aiReviews.has(id) || aiReviews.get(id).scoredAt !== grade.scoredAt || (aiReviews.get(id).missingLead && grade.lead)) {
           changed = saveAiReview(id, grade) || changed;
