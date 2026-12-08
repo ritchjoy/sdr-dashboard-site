@@ -1,4 +1,4 @@
-/* Speed to lead tab for the SDR dashboard. Loads speed.json (aggregate rows, no lead names or HubSpot IDs),
+/* Speed to lead tab for the SDR dashboard. Loads speed.json (timing rows, call grades and the call review list),
    refreshed hourly. Adds its own tab button and panel so index.html only needs to load this file. */
 (() => {
   if (document.getElementById('speed')) return;
@@ -24,6 +24,14 @@
 #speed .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:650;font-size:.8rem}
 #speed .speed-filters label{min-width:12rem}
 #speed .performance-table td.txt,#speed .performance-table th.txt{text-align:left}
+#speed .calls-show{float:right;font-size:.85rem;font-weight:600;color:var(--muted)}
+#speed .calls-show select{margin-left:.4rem;border:1px solid #c7d4d7;border-radius:7px;padding:4px 8px;font-size:.85rem;color:var(--navy);background:white}
+#speed #speed-calls td{vertical-align:top}
+#speed #speed-calls td.txt{white-space:normal;max-width:24rem}
+#speed .coach{display:block;margin:.35rem 0 0;padding:0;background:none;font-size:.8rem;color:var(--muted);white-space:normal}
+#speed .tagfirst{display:inline-block;margin-left:.35rem;padding:1px 6px;border-radius:4px;background:#e1f1ec;color:#144e48;font-size:.72rem;font-weight:700}
+#speed a.hs{font-weight:650;color:var(--teal)}
+#speed .pill.muted{background:#eef2f3;color:var(--muted)}
 #speed .pill.good{background:#dcf0e6}#speed .pill.warn{background:#fbefd9}#speed .pill.bad{background:#faeade}
 @media(max-width:850px){#speed .speed-grid{grid-template-columns:1fr}}`;
   document.head.append(css);
@@ -49,6 +57,10 @@
   </div>
   <div class="performance-table" tabindex="0" role="region" aria-label="Call grades"><table><caption id="speed-grades-cap">Call grades</caption>
     <thead id="speed-grades-head"></thead><tbody id="speed-grades"></tbody><tfoot id="speed-grades-foot"></tfoot></table></div>
+  <div class="performance-table" tabindex="0" role="region" aria-label="Call review"><table><caption><span id="speed-calls-cap">Call review</span>
+    <label class="calls-show">Show <select id="speed-calls-show"><option value="">All calls</option><option value="graded">Graded calls</option><option value="50">50 seconds or longer</option></select></label></caption>
+    <thead><tr><th scope="col" class="txt">When (PHT)</th><th scope="col" class="txt">SDR</th><th scope="col" class="txt">Lead</th><th scope="col">Length</th><th scope="col" class="txt">Outcome</th><th scope="col">First call</th><th scope="col">Booking QA</th><th scope="col" class="txt">Review</th><th scope="col">HubSpot</th></tr></thead>
+    <tbody id="speed-calls"></tbody></table></div>
   <div class="performance-table" tabindex="0" role="region" aria-label="Leads not called yet" id="speed-waiting-box"><table><caption>Not called by an SDR yet</caption>
     <thead><tr><th scope="col">Current lead owner</th><th scope="col">Leads</th><th scope="col">Longest wait</th></tr></thead><tbody id="speed-waiting"></tbody></table></div>
   <p class="performance-note" id="speed-note"></p>`;
@@ -99,10 +111,11 @@
       + `<tr><th scope="row">Not called yet</th><td>${waiting.length}</td>${bar(waiting.length, '#9aa4b2')}</tr>`;
 
     drawGrades(sel, ri);
+    drawCalls(sel, ri);
     $('speed-waiting-box').hidden = ri != null;
     const groups = ['SDR', 'SAE', 'JAE', 'Unassigned', 'Other'].map((g) => ({g, m: waiting.filter((r) => r[4] === g).map((r) => r[2])})).filter((x) => x.m.length);
     $('speed-waiting').innerHTML = groups.length ? groups.map(({g, m}) => `<tr><th scope="row">${g === 'Other' ? 'Other (not SDR/AE)' : g}</th><td>${m.length}</td><td class="bad">${fmt(Math.max(...m))}</td></tr>`).join('') : '<tr><th scope="row" colspan="3">Every lead in this view has had an SDR call.</th></tr>';
-    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded.`;
+    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded. The call review lists every SDR call with a connection (over 0 seconds) on these warm leads; links open HubSpot and need a HubSpot login.`;
   }
 
   function drawGrades(sel, ri) {
@@ -127,6 +140,28 @@
     }
   }
 
+  function drawCalls(sel, ri) {
+    const show = $('speed-calls-show').value;
+    const shiftOf = (iso) => new Date(new Date(iso).getTime() - 14 * 3600000).toISOString().slice(0, 10);
+    const list = (data.calls || []).filter((c) => (!sel || shiftOf(c[0]) === sel) && (ri == null || c[1] === ri)
+      && (show !== 'graded' || c[8] === 'Scored') && (show !== '50' || c[6] >= 50));
+    $('speed-calls-cap').textContent = 'Call review' + (ri == null ? '' : ' · ' + data.reps[ri]) + ' (' + list.length + ' calls)';
+    const when = (iso) => new Date(iso).toLocaleString('en-US', {timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+    const secs = (v) => v >= 60 ? Math.floor(v / 60) + 'm ' + String(v % 60).padStart(2, '0') + 's' : v + 's';
+    const sc = (v) => v == null ? '\u2014' : `<span class="pill ${v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad'}">${Math.round(v * 10) / 10}</span>`;
+    const ok = (id) => /^\d+$/.test(id);
+    $('speed-calls').innerHTML = list.length ? list.map((c) => {
+      const [t0, r, lead, contact, , pipeline, dur, dispo, status, reason, fc, bk, result, coaching, callId, first] = c;
+      const leadCell = ok(contact) ? `<a class="hs" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/contacts/243345570/record/0-1/${contact}">${esc(lead || 'Lead')}</a>` : esc(lead);
+      const bkCell = bk == null ? '\u2014' : `${sc(bk)} ${result ? `<span class="pill ${result === 'Passed' ? 'good' : 'bad'}">${esc(result)}</span>` : ''}`;
+      const review = status === 'Scored' ? (coaching ? `<span class="coach"><b>Coaching:</b> ${esc(coaching)}</span>` : 'Scored')
+        : `<span class="pill muted">${esc(status)}</span>${reason && status !== 'Under 50s' ? `<span class="coach">${esc(reason)}</span>` : ''}`;
+      return `<tr><td class="txt">${esc(when(t0))}</td><td class="txt">${esc(data.reps[r])}</td><td class="txt">${leadCell}${first ? '<span class="tagfirst">1st call</span>' : ''}<span class="coach">${esc(pipeline)}</span></td>`
+        + `<td>${secs(dur)}</td><td class="txt">${esc(dispo === '(none)' ? '\u2014' : dispo)}</td><td>${sc(fc)}</td><td>${bkCell}</td><td class="txt">${review}</td>`
+        + `<td>${ok(callId) ? `<a class="hs" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${callId}">Open call</a>` : ''}</td></tr>`;
+    }).join('') : '<tr><td class="txt" colspan="9">No calls in this view.</td></tr>';
+  }
+
   async function load() {
     if (loading) return; loading = true;
     try {
@@ -148,6 +183,7 @@
   }
   $('speed-shift').addEventListener('change', draw);
   $('speed-rep').addEventListener('change', draw);
+  $('speed-calls-show').addEventListener('change', draw);
 
   const others = () => [...tabs.querySelectorAll('[role="tab"]')].filter((b) => b !== btn);
   function sync() {
