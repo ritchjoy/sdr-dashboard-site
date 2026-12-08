@@ -952,8 +952,36 @@ function gradeBreakdown(grade) {
     : '';
 }
 
+// Interpret the scores already displayed on the public card using the QA rubric.
+function publicCoaching(review) {
+  if (!review.parts || review.result === 'Ungraded') return [
+    'The available conversation did not contain enough discovery to assess the two required areas.',
+    'Include the call where the rep and lead discussed the current setup and what the lead wanted to improve.'
+  ];
+  const [qualification, pain, setup, nextStep] = review.parts;
+  const reason = [
+    qualification < 3 ? 'Qualification fell short of establishing fit. The reviewer needed more about the lead’s role, workflow or constraints.' : 'Qualification met the minimum for establishing fit.',
+    pain < 3 ? 'The pain score indicates the conversation did not establish a concrete need or goal in the lead’s own words.' : 'The pain score indicates that the lead expressed a concrete need or goal.'
+  ].join(' ');
+  let tip = 'Carry the lead’s own description of the need into the handoff so the specialist knows what to show.';
+  if (qualification < 3) tip = 'Pick up on a detail the lead volunteered. Try “Who handles that today, and how does it work?”';
+  else if (pain < 3) tip = 'Ask what the lead would most like to change about the workflow they just described. Give them room to answer.';
+  else if (setup < 3) tip = 'Ask the lead to walk you through one handoff, from dispatch to the driver.';
+  else if (nextStep < 3) tip = 'Confirm who will attend, when they can meet, and what they want the specialist to show.';
+  return [reason, tip];
+}
+
 function renderAiDetails(review) {
   const e = escapeText;
+  if (review.summaryOnly) {
+    const [reason, tip] = publicCoaching(review);
+    const heading = {Passed:'Why this call passed', Failed:'Why this call failed', Ungraded:'Why this call was ungraded'}[review.result] || 'QA reason';
+    byId('detail').innerHTML = `<div class="detailHead"><div><span class="tag ${e(review.result.toLowerCase())}">${e(review.result)}</span><h2>${e(review.lead)}</h2><p>${e(formatDate(review.date,true))} · ${review.callOnly ? 'Call-only QA' : 'Booking QA'}</p></div><div class="total"><b>${e(review.score ?? '—')}</b><small>/ 100</small></div></div>
+      <section class="section"><h3>${e(heading)}</h3><p>${e(reason)}</p>${review.parts ? '<p class="minor">' + e(review.reason) + '</p>' : ''}</section>
+      <section class="section">${gradeBreakdown(review)}<div class="coach"><h3>What to try on the next call</h3><p>${e(tip)}</p></div></section>`;
+    return;
+  }
+
   byId('detail').innerHTML = `<div class="detailHead"><div>
     <span class="tag ${review.result.toLowerCase()}">${e(review.result)}</span>
     <h2>${e(review.lead)}</h2><p class="minor">${e(review.rep)} · Scored ${formatDate(review.date, true)} · ${review.callOnly ? 'Call-only QA' : 'Booking QA'}</p></div>
@@ -968,10 +996,6 @@ function renderAiDetails(review) {
     <section class="section">${gradeBreakdown(review)}
     <div class="coach"><h3>Coaching opportunity</h3><p>${e(review.coaching)}</p></div>
     <a class="external" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${review.id}">Open call in HubSpot</a></section>`;
-  if (review.summaryOnly) {
-    byId('detail').innerHTML = `<div class="detailHead"><div><span class="tag">${e(review.result)}</span><h2>${e(review.lead)}</h2><p>${e(formatDate(review.date,true))} · Call-only QA</p></div><div class="total"><b>${e(review.score ?? '—')}</b><small>/ 100</small></div></div><section class="section"><h3>QA reason</h3><p>${e(review.reason)}</p>${gradeBreakdown(review)}<p>Open the team scoring link from Ritch for call details and coaching.</p></section>`;
-    return;
-  }
   const attach = document.createElement('button');
   attach.type = 'button';
   attach.className = 'reset';
