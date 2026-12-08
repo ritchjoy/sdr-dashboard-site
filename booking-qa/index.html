@@ -930,7 +930,7 @@ async function syncSavedReviews() {
         throw Error('The team scoring link expired. Ask Ritch for a fresh link.');
       }
       for (const {id, grade} of page.reviews) {
-        if (!aiReviews.has(id) || aiReviews.get(id).scoredAt !== grade.scoredAt || (aiReviews.get(id).missingLead && grade.lead)) {
+        if (!aiReviews.has(id) || aiReviews.get(id).scoredAt !== grade.scoredAt || (grade.publicFeedback && !aiReviews.get(id).publicFeedback) || (aiReviews.get(id).missingLead && grade.lead)) {
           changed = saveAiReview(id, grade) || changed;
         }
       }
@@ -954,6 +954,8 @@ function gradeBreakdown(grade) {
 
 // Interpret the scores already displayed on the public card using the QA rubric.
 function publicCoaching(review) {
+  const feedback = review.publicFeedback;
+  if (feedback?.explanation && feedback.coaching) return [feedback.explanation, feedback.coaching];
   if (!review.parts || review.result === 'Ungraded') return [
     'The available conversation did not contain enough discovery to assess the two required areas.',
     'Include the call where the rep and lead discussed the current setup and what the lead wanted to improve.'
