@@ -4,7 +4,8 @@ name: Publish speed to lead snapshot
 # per-lead timing rows (shift date, first-caller index, minutes, called flag,
 # owner group) and per-call grades (shift date, SDR index, call length, call
 # type, scores, result) and the call review list (lead name, HubSpot IDs,
-# outcome, grades and coaching), which Ritch asked to show his team.
+# outcome, grades and coaching) and SDR demo bookings (lead, deal, SAE, demo
+# status and the booking call's grades), which Ritch asked to show his team.
 on:
   workflow_dispatch:
     inputs:
@@ -35,7 +36,7 @@ jobs:
           from datetime import datetime
           path = "booking-qa/speed.json"
           new = json.loads(os.environ["SNAPSHOT"])
-          if set(new) - {"grades", "calls"} != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
+          if set(new) - {"grades", "calls", "booked"} != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
               sys.exit("Unexpected fields in snapshot")
           datetime.fromisoformat(new["asOf"].replace("Z", "+00:00"))
           day = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -73,6 +74,19 @@ jobs:
                       and text(reason, 200) and num(first, 100) and num(booking, 100) and result in ("Passed", "Failed", None)
                       and text(coaching, 600) and digits.match(call_id) and call_id and is_first in (0, 1)):
                   sys.exit(f"Invalid call: {c[0]} {c[14]}")
+          if len(new.get("booked", [])) > 2000:
+              sys.exit("Too many bookings")
+          for b in new.get("booked", []):
+              created, rep, lead, contact, deal_id, deal, owner, role, demo_at, demo, stage, amount, first, booking, result, call_id, coaching, note = b
+              datetime.fromisoformat(created.replace("Z", "+00:00"))
+              if demo_at:
+                  datetime.fromisoformat(demo_at.replace("Z", "+00:00"))
+              if not (isinstance(rep, int) and 0 <= rep < len(reps) and text(lead, 120) and digits.match(contact) and digits.match(deal_id) and deal_id
+                      and text(deal, 120) and text(owner, 40) and role in ("SAE", "AE", "JAE", "") and text(demo, 20) and text(stage, 40)
+                      and (amount is None or (isinstance(amount, (int, float)) and 0 <= amount < 1000000))
+                      and num(first, 100) and num(booking, 100) and result in ("Passed", "Failed", None)
+                      and digits.match(call_id) and text(coaching, 600) and text(note, 200)):
+                  sys.exit(f"Invalid booking: {deal_id}")
           if os.path.exists(path) and json.load(open(path))["asOf"] >= new["asOf"]:
               print("Published data is already newer. Nothing to do.")
               sys.exit(0)
