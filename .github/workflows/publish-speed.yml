@@ -3,7 +3,8 @@ name: Publish speed to lead snapshot
 # Started once an hour by Ritch's scheduled Claude task. The input holds
 # per-lead timing rows (shift date, first-caller index, minutes, called flag,
 # owner group) and per-call grades (shift date, SDR index, call length, call
-# type, scores, result). No lead names, customer details or HubSpot IDs.
+# type, scores, result) and the call review list (lead name, HubSpot IDs,
+# outcome, grades and coaching), which Ritch asked to show his team.
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +35,7 @@ jobs:
           from datetime import datetime
           path = "booking-qa/speed.json"
           new = json.loads(os.environ["SNAPSHOT"])
-          if set(new) - {"grades"} != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
+          if set(new) - {"grades", "calls"} != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
               sys.exit("Unexpected fields in snapshot")
           datetime.fromisoformat(new["asOf"].replace("Z", "+00:00"))
           day = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -59,6 +60,19 @@ jobs:
               if not (day.match(d) and isinstance(rep, int) and 0 <= rep < len(reps) and num(minutes, 600)
                       and context in contexts and num(first, 100) and num(booking, 100) and result in ("Passed", "Failed", None)):
                   sys.exit(f"Invalid grade: {g}")
+          digits = re.compile(r"^\d{0,20}$")
+          statuses = {"Scored", "Not graded", "Under 50s", "Pending"}
+          text = lambda v, n: isinstance(v, str) and len(v) <= n
+          if len(new.get("calls", [])) > 5000:
+              sys.exit("Too many calls")
+          for c in new.get("calls", []):
+              when, rep, lead, contact, lead_id, pipe, dur, dispo, status, reason, first, booking, result, coaching, call_id, is_first = c
+              datetime.fromisoformat(when.replace("Z", "+00:00"))
+              if not (isinstance(rep, int) and 0 <= rep < len(reps) and text(lead, 120) and digits.match(contact) and digits.match(lead_id)
+                      and text(pipe, 30) and isinstance(dur, int) and 0 <= dur < 100000 and text(dispo, 30) and status in statuses
+                      and text(reason, 200) and num(first, 100) and num(booking, 100) and result in ("Passed", "Failed", None)
+                      and text(coaching, 600) and digits.match(call_id) and call_id and is_first in (0, 1)):
+                  sys.exit(f"Invalid call: {c[0]} {c[14]}")
           if os.path.exists(path) and json.load(open(path))["asOf"] >= new["asOf"]:
               print("Published data is already newer. Nothing to do.")
               sys.exit(0)
