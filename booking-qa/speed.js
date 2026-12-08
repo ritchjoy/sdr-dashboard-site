@@ -32,6 +32,18 @@
 #speed .tagfirst{display:inline-block;margin-left:.35rem;padding:1px 6px;border-radius:4px;background:#e1f1ec;color:#144e48;font-size:.72rem;font-weight:700}
 #speed a.hs{font-weight:650;color:var(--teal)}
 #speed .pill.muted{background:#eef2f3;color:var(--muted)}
+#speed .speed-rank{background:white;border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin:0 0 1.25rem}
+#speed .rank-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#speed .rank-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#speed .rank-card h3{margin-bottom:10px}#speed .rank-card h3 small{font-weight:500;color:var(--muted);font-size:.8rem;margin-left:.3rem}
+#speed .rk{display:grid;grid-template-columns:30px minmax(110px,11rem) 1fr auto;gap:10px;align-items:center;margin:7px 0;font-size:.9rem}
+#speed .rk.sel{background:#eef7f4;border-radius:8px;box-shadow:0 0 0 4px #eef7f4}
+#speed .rk .no{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:#eef2f3;color:var(--muted)}
+#speed .rk .no.r1{background:#d68f2e;color:white}#speed .rk .no.r2{background:#9aa4b2;color:white}#speed .rk .no.r3{background:#b5794a;color:white}
+#speed .rk .trk{height:20px;border-radius:6px;background:#eef2f3;overflow:hidden;position:relative}
+#speed .rk .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;color:white;font-weight:700;font-size:.75rem}
+#speed .rk .meta{font-size:.78rem;color:var(--muted);white-space:nowrap}
+@media(max-width:850px){#speed .rank-grid{grid-template-columns:1fr}}
 #speed .pill.good{background:#dcf0e6}#speed .pill.warn{background:#fbefd9}#speed .pill.bad{background:#faeade}
 @media(max-width:850px){#speed .speed-grid{grid-template-columns:1fr}}`;
   document.head.append(css);
@@ -47,6 +59,13 @@
   panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'tab-speed');
   panel.innerHTML = `
   <div class="intro"><div><h1>Speed to lead</h1><p class="sub">Warm inbound leads in the 3-100 Trucks queue (any source except FMCSA), from Dec 7. Time from lead creation to the first call by any SDR, counted in shift minutes only (10 p.m.–7 a.m. Philippine time, Mon–Fri). Credit goes to the SDR who called first.</p></div><span class="snapshot" id="speed-updated" role="status">Loading HubSpot snapshot…</span></div>
+  <div class="speed-rank" id="speed-rank-box">
+    <div class="rank-head"><h2>Call handling rankings</h2><span class="minor" id="speed-rank-note"></span></div>
+    <div class="rank-grid">
+      <div class="rank-card"><h3>First-call handling <small>avg score /100</small></h3><div id="speed-rank-first"></div></div>
+      <div class="rank-card"><h3>Booking QA <small>avg score /100 · passes</small></h3><div id="speed-rank-book"></div></div>
+    </div>
+  </div>
   <div class="speed-filters filters"><label>Shift<select id="speed-shift"><option value="">All shifts</option></select></label><label>SDR<select id="speed-rep"><option value="">All SDRs</option></select></label></div>
   <div id="speed-totals" class="metrics"></div>
   <div class="speed-grid">
@@ -110,12 +129,34 @@
     $('speed-buckets').innerHTML = buckets.map(([label, , , color], i) => `<tr><th scope="row">${label}</th><td>${counts[i]}</td>${bar(counts[i], color)}</tr>`).join('')
       + `<tr><th scope="row">Not called yet</th><td>${waiting.length}</td>${bar(waiting.length, '#9aa4b2')}</tr>`;
 
+    drawRankings(sel, ri);
     drawGrades(sel, ri);
     drawCalls(sel, ri);
     $('speed-waiting-box').hidden = ri != null;
     const groups = ['SDR', 'SAE', 'JAE', 'Unassigned', 'Other'].map((g) => ({g, m: waiting.filter((r) => r[4] === g).map((r) => r[2])})).filter((x) => x.m.length);
     $('speed-waiting').innerHTML = groups.length ? groups.map(({g, m}) => `<tr><th scope="row">${g === 'Other' ? 'Other (not SDR/AE)' : g}</th><td>${m.length}</td><td class="bad">${fmt(Math.max(...m))}</td></tr>`).join('') : '<tr><th scope="row" colspan="3">Every lead in this view has had an SDR call.</th></tr>';
     $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded. The call review lists every SDR call with a connection (over 0 seconds) on these warm leads; links open HubSpot and need a HubSpot login.`;
+  }
+
+  function drawRankings(sel, ri) {
+    const MIN = 3;
+    const g = (data.grades || []).filter((x) => !sel || x[0] === sel);
+    const col = (v) => v >= 70 ? '#1f9d6b' : v >= 50 ? '#e0a100' : '#d9483b';
+    const board = (idx, extra) => {
+      const rows = data.reps.map((name, i) => { const s = g.filter((x) => x[1] === i && x[idx] != null); const avg = s.length ? Math.round(10 * s.reduce((a, x) => a + x[idx], 0) / s.length) / 10 : null; return {name, i, n: s.length, avg, s}; });
+      const ranked = rows.filter((r) => r.n >= MIN).sort((a, b) => b.avg - a.avg);
+      ranked.forEach((r, k) => { r.rank = k && ranked[k - 1].avg === r.avg ? ranked[k - 1].rank : k + 1; });
+      const rest = rows.filter((r) => r.n < MIN).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1) || b.n - a.n);
+      return [...ranked, ...rest].map((r) => {
+        const fill = r.avg == null ? '' : `<div class="fill" style="width:${Math.max(10, r.avg)}%;background:${r.rank ? col(r.avg) : '#b8c0cc'}">${r.avg}</div>`;
+        const meta = r.n ? `${r.n} scored${extra ? extra(r) : ''}${r.rank ? '' : ' · unranked'}` : 'no scored calls';
+        return `<div class="rk${ri === r.i ? ' sel' : ''}"><span class="no ${r.rank && r.rank <= 3 ? 'r' + r.rank : ''}">${r.rank || '\u2013'}</span><span>${esc(r.name)}</span><div class="trk">${fill}</div><span class="meta">${meta}</span></div>`;
+      }).join('');
+    };
+    $('speed-rank-first').innerHTML = board(4);
+    $('speed-rank-book').innerHTML = board(5, (r) => ' · ' + r.s.filter((x) => x[6] === 'Passed').length + ' passed');
+    const anyRanked = data.reps.some((n, i) => g.filter((x) => x[1] === i && x[4] != null).length >= MIN || g.filter((x) => x[1] === i && x[5] != null).length >= MIN);
+    $('speed-rank-note').textContent = (sel ? shiftLabel(sel) + ' shift · ' : 'All shifts since ' + shiftLabel(data.from) + ' · ') + 'ranked once an SDR has ' + MIN + ' scored calls' + (anyRanked ? '' : ' (no one has reached ' + MIN + ' yet; grey bars are unranked averages)');
   }
 
   function drawGrades(sel, ri) {
