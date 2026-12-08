@@ -127,7 +127,7 @@
   <label for="call-transcript">Call transcript</label>
   <textarea id="call-transcript" rows="7" maxlength="40000" minlength="20" required placeholder="Paste the original transcript and any follow-up transcripts in call order"></textarea>
   <p class="minor">Scoring sends the transcript to Claude and uses API credits. The dashboard saves the result by call ID.</p>
-  <p id="qa-access-help" class="minor" hidden>Open the team dashboard to score this call with your existing team access. This draft will stay open here.</p>
+  <p id="qa-access-help" class="minor" hidden>To enable Score call here, open the original private GitHub team link in this tab. For a draft on the regular dashboard address, paste that link into this tab’s address bar and press Enter.</p>
   <div class="lookup-controls"><button type="submit">Score call</button></div>
 </form>
 <section id="new-score" class="call-lookup" aria-live="polite" hidden></section>
@@ -837,15 +837,21 @@ function qaFetch(path, options = {}, token = teamAccessToken) {
 function showTeamScoringAction(needsAccess) {
   byId('qa-access-help').hidden = !needsAccess;
   const button = transcriptForm.querySelector('button[type="submit"]');
-  button.textContent = needsAccess ? 'Open team scoring' : 'Score call';
-  button.formNoValidate = needsAccess;
+  button.textContent = 'Score call';
+  button.disabled = needsAccess;
 }
-async function startQa() {
+function acceptTeamFragment() {
   const invite = /^#team=([a-f0-9]{64})$/.exec(location.hash);
-  if (invite) {
-    rememberTeamAccess(invite[1]);
-    history.replaceState(null,'',location.pathname + location.search + '#qa');
-  } else {
+  if (!invite) return false;
+  rememberTeamAccess(invite[1]);
+  history.replaceState(null,'',location.pathname + location.search + '#qa');
+  return true;
+}
+window.addEventListener('hashchange', () => {
+  if (acceptTeamFragment()) void syncSavedReviews();
+});
+async function startQa() {
+  if (!acceptTeamFragment()) {
     try {
       const saved = sessionStorage.getItem(teamSessionKey);
       if (/^[a-f0-9]{64}$/.test(saved || '')) teamAccessToken = saved;
@@ -902,10 +908,19 @@ async function syncSavedReviews() {
     let after = '';
     let changed = false;
     do {
+      const requestedToken = teamAccessToken;
       const response = await qaFetch('/api/qa/reviews?after=' + encodeURIComponent(after));
       if (!response.ok) throw new Error('Unable to load saved reviews.');
       const page = await response.json();
+      if (requestedToken !== teamAccessToken) {
+        syncingReviews = false;
+        return await syncSavedReviews();
+      }
       byId('invite-team').hidden = !page.manager;
+      if (page.team && checkedCallId && !transcriptForm.hidden && !byId('qa-access-help').hidden) {
+        showTeamScoringAction(false);
+        lookupStatus.textContent = 'Team access confirmed. Select Score call to submit here.';
+      }
       if (!after && (typeof lastTeamAccess === 'boolean' && lastTeamAccess !== page.team)) { aiReviews.clear(); changed = true; }
       lastTeamAccess = page.team;
       if (teamAccessToken && !page.team) {
@@ -1090,14 +1105,7 @@ transcriptForm.addEventListener('submit', async event => {
   const requestNumber = lookupRequest;
   const callId = checkedCallId;
   const button = transcriptForm.querySelector('button');
-  if (!byId('qa-access-help').hidden) {
-    const target = new URL('/booking-qa/', qaOrigin);
-    target.searchParams.set('review', callId);
-    target.hash = 'qa';
-    window.open(target.href, '_blank', 'noopener,noreferrer');
-    lookupStatus.textContent = 'Team scoring opened in a new tab. Copy your transcript there. SDRs can also open their original team dashboard link.';
-    return;
-  }
+  if (!byId('qa-access-help').hidden) return;
   const links = byId('callback-links').value.trim();
   const relatedIds = links ? links.split(/\r?\n/).map(line => hubSpotCallId(line.trim())) : [];
   if (relatedIds.some(id => !id) || relatedIds.length > 12) {
@@ -1120,7 +1128,7 @@ transcriptForm.addEventListener('submit', async event => {
     const data = await response.json();
     if (response.status === 403 && requestNumber === lookupRequest) {
       showTeamScoringAction(true);
-      throw Error('Team access is required. Select Open team scoring to continue.');
+      throw Error('Team access is required. Open the original private GitHub team link in this tab.');
     }
     if (!response.ok) throw new Error(data.message);
     if (requestNumber === lookupRequest) {
@@ -1132,7 +1140,7 @@ transcriptForm.addEventListener('submit', async event => {
   } catch (error) {
     if (requestNumber === lookupRequest) lookupStatus.textContent = error.message || 'Could not score the call.';
   } finally {
-    button.disabled = false;
+    button.disabled = !byId('qa-access-help').hidden;
   }
 });
 byId('weights').innerHTML=dimensions.map(([name,weight])=>`<div class="weights"><b>${name}</b><span>${weight}%</span></div>`).join('');
