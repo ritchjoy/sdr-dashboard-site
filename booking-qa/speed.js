@@ -44,6 +44,10 @@
 #speed .rk .fill{position:absolute;inset:0 auto 0 0;border-radius:6px;display:flex;align-items:center;justify-content:flex-end;padding-right:6px;color:white;font-weight:700;font-size:.75rem}
 #speed .rk .meta{font-size:.78rem;color:var(--muted);white-space:nowrap}
 @media(max-width:850px){#speed .rank-grid{grid-template-columns:1fr}}
+#speed .book-stats{float:right;font-size:.85rem;font-weight:600;color:var(--muted)}
+#speed .book-stats b{color:var(--navy)}
+#speed #speed-book td{vertical-align:top}#speed #speed-book td:nth-child(9){min-width:17rem}#speed #speed-book td.txt{white-space:normal;max-width:22rem}
+#speed .pill.info{background:#e3eefc;color:#1d4f91}
 #speed .pill.good{background:#dcf0e6}#speed .pill.warn{background:#fbefd9}#speed .pill.bad{background:#faeade}
 @media(max-width:850px){#speed .speed-grid{grid-template-columns:1fr}}`;
   document.head.append(css);
@@ -66,6 +70,9 @@
       <div class="rank-card"><h3>Booking QA <small>avg score /100 · passes</small></h3><div id="speed-rank-book"></div></div>
     </div>
   </div>
+  <div class="performance-table" tabindex="0" role="region" aria-label="Demo bookings"><table><caption><span id="speed-book-cap">Demo bookings from inbound leads</span><span class="book-stats" id="speed-book-stats"></span></caption>
+    <thead><tr><th scope="col" class="txt">Booked (PHT)</th><th scope="col" class="txt">SDR</th><th scope="col" class="txt">Lead / deal</th><th scope="col" class="txt">SAE / owner</th><th scope="col" class="txt">Demo</th><th scope="col" class="txt">Stage</th><th scope="col">First call</th><th scope="col">Booking QA</th><th scope="col" class="txt">Review</th><th scope="col">HubSpot</th></tr></thead>
+    <tbody id="speed-book"></tbody></table></div>
   <div class="speed-filters filters"><label>Shift<select id="speed-shift"><option value="">All shifts</option></select></label><label>SDR<select id="speed-rep"><option value="">All SDRs</option></select></label></div>
   <div id="speed-totals" class="metrics"></div>
   <div class="speed-grid">
@@ -130,12 +137,13 @@
       + `<tr><th scope="row">Not called yet</th><td>${waiting.length}</td>${bar(waiting.length, '#9aa4b2')}</tr>`;
 
     drawRankings(sel, ri);
+    drawBookings(sel, ri);
     drawGrades(sel, ri);
     drawCalls(sel, ri);
     $('speed-waiting-box').hidden = ri != null;
     const groups = ['SDR', 'SAE', 'JAE', 'Unassigned', 'Other'].map((g) => ({g, m: waiting.filter((r) => r[4] === g).map((r) => r[2])})).filter((x) => x.m.length);
     $('speed-waiting').innerHTML = groups.length ? groups.map(({g, m}) => `<tr><th scope="row">${g === 'Other' ? 'Other (not SDR/AE)' : g}</th><td>${m.length}</td><td class="bad">${fmt(Math.max(...m))}</td></tr>`).join('') : '<tr><th scope="row" colspan="3">Every lead in this view has had an SDR call.</th></tr>';
-    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded. The call review lists every SDR call with a connection (over 0 seconds) on these warm leads; links open HubSpot and need a HubSpot login.`;
+    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded. The call review lists every SDR call with a connection (over 0 seconds) on these warm leads; links open HubSpot and need a HubSpot login. Demo bookings are deals on these warm leads with the SDR as Deal Collaborator; the deal owner is the SAE who runs the demo, and the scores are from the booking SDR's graded call on that lead.`;
   }
 
   function drawRankings(sel, ri) {
@@ -157,6 +165,31 @@
     $('speed-rank-book').innerHTML = board(5, (r) => ' · ' + r.s.filter((x) => x[6] === 'Passed').length + ' passed');
     const anyRanked = data.reps.some((n, i) => g.filter((x) => x[1] === i && x[4] != null).length >= MIN || g.filter((x) => x[1] === i && x[5] != null).length >= MIN);
     $('speed-rank-note').textContent = (sel ? shiftLabel(sel) + ' shift · ' : 'All shifts since ' + shiftLabel(data.from) + ' · ') + 'ranked once an SDR has ' + MIN + ' scored calls' + (anyRanked ? '' : ' (no one has reached ' + MIN + ' yet; grey bars are unranked averages)');
+  }
+
+  function drawBookings(sel, ri) {
+    const shiftOf = (iso) => new Date(new Date(iso).getTime() - 14 * 3600000).toISOString().slice(0, 10);
+    const list = (data.booked || []).filter((b) => (!sel || shiftOf(b[0]) === sel) && (ri == null || b[1] === ri));
+    const when = (iso) => iso ? new Date(iso).toLocaleString('en-US', {timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '\u2014';
+    const sc = (v) => v == null ? '\u2014' : `<span class="pill ${v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad'}">${Math.round(v * 10) / 10}</span>`;
+    const ok = (id) => /^\d+$/.test(id);
+    const attended = list.filter((b) => b[9] === 'Attended').length, graded = list.filter((b) => b[13] != null);
+    const avg = graded.length ? Math.round(10 * graded.reduce((a, b) => a + b[13], 0) / graded.length) / 10 : null;
+    $('speed-book-cap').textContent = 'Demo bookings from inbound leads' + (ri == null ? '' : ' \u00b7 ' + data.reps[ri]);
+    $('speed-book-stats').innerHTML = `<b>${list.length}</b> booked \u00b7 <b>${attended}</b> attended${list.length ? ' (' + Math.round(100 * attended / list.length) + '%)' : ''} \u00b7 booking QA avg <b>${avg == null ? '\u2014' : avg}</b> \u00b7 <b>${graded.filter((b) => b[14] === 'Passed').length}</b> of ${graded.length} passed`;
+    const demoTone = (v) => v === 'Attended' ? 'good' : v === 'No-show' ? 'bad' : v === 'Scheduled' ? 'info' : 'muted';
+    $('speed-book').innerHTML = list.length ? list.map((b) => {
+      const [created, r, lead, contact, dealId, dealName, owner, role, demoAt, demoStatus, stage, amount, fc, bk, result, callId, coaching, note] = b;
+      const leadCell = (ok(contact) ? `<a class="hs" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/contacts/243345570/record/0-1/${contact}">${esc(lead || 'Lead')}</a>` : esc(lead))
+        + `<span class="coach">${ok(dealId) ? `<a class="hs" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/contacts/243345570/record/0-3/${dealId}">${esc(dealName)}</a>` : esc(dealName)}${amount != null ? ' \u00b7 $' + amount + ' MRR' : ''}</span>`;
+      const bkCell = bk == null ? '\u2014' : `${sc(bk)} ${result ? `<span class="pill ${result === 'Passed' ? 'good' : 'bad'}">${esc(result)}</span>` : ''}`;
+      const review = coaching ? `<span class="coach"><b>Coaching:</b> ${esc(coaching)}</span>` : note ? `<span class="pill muted">Not graded</span><span class="coach">${esc(note)}</span>` : '\u2014';
+      return `<tr><td class="txt">${esc(when(created))}</td><td class="txt">${esc(data.reps[r])}</td><td class="txt">${leadCell}</td>`
+        + `<td class="txt">${esc(owner)}<span class="coach">${role === 'SAE' ? 'SAE' : 'Deal owner'}</span></td>`
+        + `<td class="txt"><span class="pill ${demoTone(demoStatus)}">${esc(demoStatus)}</span><span class="coach">${esc(when(demoAt))}</span></td>`
+        + `<td class="txt">${esc(stage)}</td><td>${sc(fc)}</td><td>${bkCell}</td><td class="txt">${review}</td>`
+        + `<td>${ok(callId) ? `<a class="hs" target="_blank" rel="noopener noreferrer" href="https://app.hubspot.com/calls/243345570/review/${callId}">Open call</a>` : ''}</td></tr>`;
+    }).join('') : '<tr><td class="txt" colspan="10">No SDR-booked demos in this view yet.</td></tr>';
   }
 
   function drawGrades(sel, ri) {
