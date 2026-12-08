@@ -1,8 +1,9 @@
 name: Publish speed to lead snapshot
 
 # Started once an hour by Ritch's scheduled Claude task. The input holds
-# per-lead timing rows only: shift date, first-caller index, minutes, called
-# flag and owner group. No lead names, customer details or HubSpot IDs.
+# per-lead timing rows (shift date, first-caller index, minutes, called flag,
+# owner group) and per-call grades (shift date, SDR index, call length, call
+# type, scores, result). No lead names, customer details or HubSpot IDs.
 on:
   workflow_dispatch:
     inputs:
@@ -33,7 +34,7 @@ jobs:
           from datetime import datetime
           path = "booking-qa/speed.json"
           new = json.loads(os.environ["SNAPSHOT"])
-          if set(new) != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
+          if set(new) - {"grades"} != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
               sys.exit("Unexpected fields in snapshot")
           datetime.fromisoformat(new["asOf"].replace("Z", "+00:00"))
           day = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -51,6 +52,13 @@ jobs:
                       and isinstance(minutes, (int, float)) and 0 <= minutes < 100000
                       and called in (0, 1) and group in groups):
                   sys.exit(f"Invalid row: {row}")
+          contexts = {"First substantive contact", "Follow-up/callback", ""}
+          num = lambda v, hi: v is None or (isinstance(v, (int, float)) and 0 <= v <= hi)
+          for g in new.get("grades", []):
+              d, rep, minutes, context, first, booking, result = g
+              if not (day.match(d) and isinstance(rep, int) and 0 <= rep < len(reps) and num(minutes, 600)
+                      and context in contexts and num(first, 100) and num(booking, 100) and result in ("Passed", "Failed", None)):
+                  sys.exit(f"Invalid grade: {g}")
           if os.path.exists(path) and json.load(open(path))["asOf"] >= new["asOf"]:
               print("Published data is already newer. Nothing to do.")
               sys.exit(0)
