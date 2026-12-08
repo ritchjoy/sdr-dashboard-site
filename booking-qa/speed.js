@@ -22,6 +22,8 @@
 #speed .hbar{height:12px;border-radius:6px;background:#e4eceb;overflow:hidden}
 #speed .hbar i{display:block;height:100%;border-radius:6px}
 #speed .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-weight:650;font-size:.8rem}
+#speed .speed-filters label{min-width:12rem}
+#speed .performance-table td.txt,#speed .performance-table th.txt{text-align:left}
 #speed .pill.good{background:#dcf0e6}#speed .pill.warn{background:#fbefd9}#speed .pill.bad{background:#faeade}
 @media(max-width:850px){#speed .speed-grid{grid-template-columns:1fr}}`;
   document.head.append(css);
@@ -37,7 +39,7 @@
   panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', 'tab-speed');
   panel.innerHTML = `
   <div class="intro"><div><h1>Speed to lead</h1><p class="sub">Warm inbound leads in the 3-100 Trucks queue (any source except FMCSA), from Dec 7. Time from lead creation to the first call by any SDR, counted in shift minutes only (10 p.m.–7 a.m. Philippine time, Mon–Fri). Credit goes to the SDR who called first.</p></div><span class="snapshot" id="speed-updated" role="status">Loading HubSpot snapshot…</span></div>
-  <div class="speed-filters filters"><label>Shift<select id="speed-shift"><option value="">All shifts</option></select></label></div>
+  <div class="speed-filters filters"><label>Shift<select id="speed-shift"><option value="">All shifts</option></select></label><label>SDR<select id="speed-rep"><option value="">All SDRs</option></select></label></div>
   <div id="speed-totals" class="metrics"></div>
   <div class="speed-grid">
     <div class="performance-table" tabindex="0" role="region" aria-label="Speed to lead by SDR"><table><caption>By SDR who called first</caption>
@@ -45,7 +47,9 @@
     <div class="performance-table" tabindex="0" role="region" aria-label="Time to first call"><table><caption>Time to first call</caption>
       <thead><tr><th scope="col">Shift minutes</th><th scope="col">Leads</th><th scope="col">Share</th></tr></thead><tbody id="speed-buckets"></tbody></table></div>
   </div>
-  <div class="performance-table" tabindex="0" role="region" aria-label="Leads not called yet"><table><caption>Not called by an SDR yet</caption>
+  <div class="performance-table" tabindex="0" role="region" aria-label="Call grades"><table><caption id="speed-grades-cap">Call grades</caption>
+    <thead id="speed-grades-head"></thead><tbody id="speed-grades"></tbody><tfoot id="speed-grades-foot"></tfoot></table></div>
+  <div class="performance-table" tabindex="0" role="region" aria-label="Leads not called yet" id="speed-waiting-box"><table><caption>Not called by an SDR yet</caption>
     <thead><tr><th scope="col">Current lead owner</th><th scope="col">Leads</th><th scope="col">Longest wait</th></tr></thead><tbody id="speed-waiting"></tbody></table></div>
   <p class="performance-note" id="speed-note"></p>`;
   main.append(panel);
@@ -58,26 +62,34 @@
 
   function draw() {
     if (!data) return;
-    const t = data.targetMin, sel = $('speed-shift').value;
-    const rows = data.rows.filter((r) => !sel || r[0] === sel);
-    const called = rows.filter((r) => r[3] === 1), waiting = rows.filter((r) => r[3] === 0);
+    const t = data.targetMin, sel = $('speed-shift').value, repSel = $('speed-rep').value, ri = repSel === '' ? null : Number(repSel);
+    const shiftRows = data.rows.filter((r) => !sel || r[0] === sel);
+    const rows = ri == null ? shiftRows : shiftRows.filter((r) => r[1] === ri);
+    const called = rows.filter((r) => r[3] === 1), waiting = ri == null ? rows.filter((r) => r[3] === 0) : [];
     const within = called.filter((r) => r[2] <= t).length, med = median(called.map((r) => r[2]));
     const pct = (n, d) => d ? Math.round(100 * n / d) + '%' : '—';
-    $('speed-totals').innerHTML = [
+    const who = ri == null ? null : data.reps[ri];
+    $('speed-totals').innerHTML = (who ? [
+      ['First calls', called.length, 'leads ' + esc(who.split(' ')[0]) + ' called first'],
+      ['Called within ' + t + ' min', `${within} <small>(${pct(within, called.length)})</small>`, 'of those leads'],
+      ['Median time to first call', `<span class="${tone(med, t)}">${fmt(med)}</span>`, 'shift minutes'],
+      ['Fastest', fmt(called.length ? Math.min(...called.map((r) => r[2])) : null), 'shift minutes'],
+      ['Slowest', `<span class="${tone(called.length ? Math.max(...called.map((r) => r[2])) : null, t)}">${fmt(called.length ? Math.max(...called.map((r) => r[2])) : null)}</span>`, 'shift minutes']
+    ] : [
       ['Warm leads', rows.length, 'in the 3-100 Trucks queue'],
       ['Called within ' + t + ' min', `${within} <small>(${pct(within, called.length)})</small>`, 'of leads an SDR called'],
       ['Median time to first call', `<span class="${tone(med, t)}">${fmt(med)}</span>`, 'shift minutes'],
       ['Called by an SDR', `${called.length} <small>(${pct(called.length, rows.length)})</small>`, 'at least one call'],
       ['Not called yet', `<span class="${waiting.length ? 'bad' : ''}">${waiting.length}</span>`, 'no SDR call so far']
-    ].map(([label, num, note]) => `<div class="metric"><div class="label">${label}</div><div class="number">${num}</div><small>${note}</small></div>`).join('');
+    ]).map(([label, num, note]) => `<div class="metric"><div class="label">${label}</div><div class="number">${num}</div><small>${note}</small></div>`).join('');
 
-    const repRows = data.reps.map((name, i) => { const m = called.filter((r) => r[1] === i).map((r) => r[2]); return {name, m}; })
+    const repRows = data.reps.map((name, i) => ({name, i})).filter((x) => ri == null || x.i === ri).map(({name, i}) => { const m = called.filter((r) => r[1] === i).map((r) => r[2]); return {name, m}; })
       .sort((a, b) => (b.m.filter((x) => x <= t).length / (b.m.length || 1)) - (a.m.filter((x) => x <= t).length / (a.m.length || 1)) || b.m.length - a.m.length);
     const pctTone = (w, n) => !n ? '' : w / n >= .8 ? 'good' : w / n >= .5 ? 'warn' : 'bad';
     const line = (name, m) => { const w = m.filter((x) => x <= t).length, md = median(m);
       return `<tr><th scope="row">${esc(name)}</th><td>${m.length}</td><td>${m.length ? `${w} <span class="pill ${pctTone(w, m.length)}">${pct(w, m.length)}</span>` : '—'}</td><td class="${tone(md, t)}">${fmt(md)}</td><td>${fmt(m.length ? Math.min(...m) : null)}</td><td>${fmt(m.length ? Math.max(...m) : null)}</td></tr>`; };
     $('speed-reps').innerHTML = repRows.map((r) => line(r.name, r.m)).join('');
-    $('speed-team').innerHTML = line('Team', called.map((r) => r[2]));
+    $('speed-team').innerHTML = ri == null ? line('Team', called.map((r) => r[2])) : '';
 
     const buckets = [['Within 5 min', 0, 5, '#1f9d6b'], ['5–10 min', 5, 10, '#4dbb8f'], ['10–30 min', 10, 30, '#e0a100'], ['30–60 min', 30, 60, '#e07b1d'], ['1–2 hours', 60, 120, '#d9483b'], ['Over 2 hours', 120, Infinity, '#a33a1f']];
     const counts = buckets.map(([, lo, hi]) => called.filter((r) => (lo === 0 ? r[2] >= 0 : r[2] > lo) && r[2] <= hi).length);
@@ -86,9 +98,33 @@
     $('speed-buckets').innerHTML = buckets.map(([label, , , color], i) => `<tr><th scope="row">${label}</th><td>${counts[i]}</td>${bar(counts[i], color)}</tr>`).join('')
       + `<tr><th scope="row">Not called yet</th><td>${waiting.length}</td>${bar(waiting.length, '#9aa4b2')}</tr>`;
 
+    drawGrades(sel, ri);
+    $('speed-waiting-box').hidden = ri != null;
     const groups = ['SDR', 'SAE', 'JAE', 'Unassigned', 'Other'].map((g) => ({g, m: waiting.filter((r) => r[4] === g).map((r) => r[2])})).filter((x) => x.m.length);
     $('speed-waiting').innerHTML = groups.length ? groups.map(({g, m}) => `<tr><th scope="row">${g === 'Other' ? 'Other (not SDR/AE)' : g}</th><td>${m.length}</td><td class="bad">${fmt(Math.max(...m))}</td></tr>`).join('') : '<tr><th scope="row" colspan="3">Every lead in this view has had an SDR call.</th></tr>';
-    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included.`;
+    $('speed-note').textContent = `Target: first call within ${t} shift minutes. A lead created outside the shift starts its clock when the next shift begins and is listed under that shift. Calls with zero duration are not counted. Waiting times for leads not called yet run to the snapshot time. Leads in the 1-2 Trucks queue route to JAEs and are not included. Grades come from the call handling review (first-call rubric out of 100; booking rubric out of 100, passed when qualification and pain are both 3 or more) and cover scored sales conversations only; voicemails, gatekeepers and calls under 50 seconds are not graded.`;
+  }
+
+  function drawGrades(sel, ri) {
+    const g = (data.grades || []).filter((x) => (!sel || x[0] === sel) && (ri == null || x[1] === ri));
+    const avg = (a) => a.length ? Math.round(10 * a.reduce((x, y) => x + y, 0) / a.length) / 10 : null;
+    const sc = (v) => v == null ? '—' : `<span class="pill ${v >= 70 ? 'good' : v >= 50 ? 'warn' : 'bad'}">${Math.round(v * 10) / 10}</span>`;
+    const res = (v) => v ? `<span class="pill ${v === 'Passed' ? 'good' : 'bad'}">${esc(v)}</span>` : '—';
+    if (ri == null) {
+      $('speed-grades-cap').textContent = 'Call grades by SDR';
+      $('speed-grades-head').innerHTML = '<tr><th scope="col">SDR</th><th scope="col">Scored calls</th><th scope="col">First-call avg</th><th scope="col">Booking avg</th><th scope="col">Booking QA passed</th></tr>';
+      const line = (name, m) => { const f = m.map((x) => x[4]).filter((v) => v != null), b = m.filter((x) => x[5] != null);
+        return `<tr><th scope="row">${esc(name)}</th><td>${m.length}</td><td>${sc(avg(f))} <small>${f.length ? '(' + f.length + ')' : ''}</small></td><td>${sc(avg(b.map((x) => x[5])))} <small>${b.length ? '(' + b.length + ')' : ''}</small></td><td>${b.length ? b.filter((x) => x[6] === 'Passed').length + ' of ' + b.length : '—'}</td></tr>`; };
+      $('speed-grades').innerHTML = data.reps.map((n, i) => ({n, m: g.filter((x) => x[1] === i)})).sort((a, b) => b.m.length - a.m.length).map(({n, m}) => line(n, m)).join('');
+      $('speed-grades-foot').innerHTML = line('Team', g);
+    } else {
+      $('speed-grades-cap').textContent = 'Graded calls by ' + data.reps[ri];
+      $('speed-grades-head').innerHTML = '<tr><th scope="col" class="txt">Shift</th><th scope="col" class="txt">Call type</th><th scope="col">Length</th><th scope="col">First-call score</th><th scope="col">Booking score</th><th scope="col">Booking QA</th></tr>';
+      $('speed-grades').innerHTML = g.length ? g.slice().reverse().map((x) => `<tr><td class="txt">${esc(shiftLabel(x[0]))}</td><td class="txt">${esc(x[3])}</td><td>${fmt(x[2])}</td><td>${sc(x[4])}</td><td>${sc(x[5])}</td><td>${res(x[6])}</td></tr>`).join('')
+        : '<tr><td class="txt" colspan="6">No scored sales conversations for this SDR in this view yet.</td></tr>';
+      const f = g.map((x) => x[4]).filter((v) => v != null), b = g.filter((x) => x[5] != null);
+      $('speed-grades-foot').innerHTML = g.length ? `<tr><th scope="row" class="txt" colspan="3">Average</th><td>${sc(avg(f))}</td><td>${sc(avg(b.map((x) => x[5])))}</td><td>${b.length ? b.filter((x) => x[6] === 'Passed').length + ' of ' + b.length + ' passed' : '—'}</td></tr>` : '';
+    }
   }
 
   async function load() {
@@ -100,6 +136,9 @@
       const sel = $('speed-shift'), keep = sel.value, dates = [...new Set(data.rows.map((r) => r[0]))].sort().reverse();
       sel.innerHTML = '<option value="">All shifts since ' + esc(shiftLabel(data.from)) + '</option>' + dates.map((d) => `<option value="${esc(d)}">${esc(shiftLabel(d))} shift</option>`).join('');
       sel.value = dates.includes(keep) ? keep : '';
+      const rs = $('speed-rep'), keepRep = rs.value;
+      rs.innerHTML = '<option value="">All SDRs</option>' + data.reps.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+      rs.value = keepRep !== '' && Number(keepRep) < data.reps.length ? keepRep : '';
       const at = new Date(data.asOf);
       $('speed-updated').textContent = 'HubSpot snapshot ' + at.toLocaleString('en-US', {timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + ' PHT · refreshed hourly';
       draw();
@@ -108,6 +147,7 @@
     } finally { loading = false; }
   }
   $('speed-shift').addEventListener('change', draw);
+  $('speed-rep').addEventListener('change', draw);
 
   const others = () => [...tabs.querySelectorAll('[role="tab"]')].filter((b) => b !== btn);
   function sync() {
