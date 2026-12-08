@@ -1,0 +1,79 @@
+name: Publish speed to lead snapshot
+
+# Started once an hour by Ritch's scheduled Claude task. The input holds
+# per-lead timing rows only: shift date, first-caller index, minutes, called
+# flag and owner group. No lead names, customer details or HubSpot IDs.
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: Speed to lead JSON
+        required: true
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-speed
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and write booking-qa/speed.json
+        env:
+          SNAPSHOT: ${{ inputs.snapshot }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+          from datetime import datetime
+          path = "booking-qa/speed.json"
+          new = json.loads(os.environ["SNAPSHOT"])
+          if set(new) != {"asOf", "from", "targetMin", "scope", "reps", "rows"}:
+              sys.exit("Unexpected fields in snapshot")
+          datetime.fromisoformat(new["asOf"].replace("Z", "+00:00"))
+          day = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+          reps = new["reps"]
+          if not (day.match(new["from"]) and isinstance(new["targetMin"], (int, float)) and 0 < new["targetMin"] <= 120
+                  and isinstance(new["scope"], str) and len(new["scope"]) < 80
+                  and isinstance(reps, list) and len(reps) <= 20 and all(isinstance(r, str) and len(r) < 40 for r in reps)):
+              sys.exit("Invalid header")
+          groups = {"SDR", "SAE", "JAE", "Unassigned", "Other"}
+          if len(new["rows"]) > 5000:
+              sys.exit("Too many rows")
+          for row in new["rows"]:
+              d, rep, minutes, called, group = row
+              if not (day.match(d) and isinstance(rep, int) and -1 <= rep < len(reps)
+                      and isinstance(minutes, (int, float)) and 0 <= minutes < 100000
+                      and called in (0, 1) and group in groups):
+                  sys.exit(f"Invalid row: {row}")
+          if os.path.exists(path) and json.load(open(path))["asOf"] >= new["asOf"]:
+              print("Published data is already newer. Nothing to do.")
+              sys.exit(0)
+          with open(path, "w") as f:
+              json.dump(new, f, separators=(",", ":"))
+          print(f"Wrote {len(new['rows'])} rows as of {new['asOf']}")
+          page = "booking-qa/index.html"
+          html = open(page).read()
+          tag = '<script src="speed.js"></script>'
+          if tag not in html and os.path.exists("booking-qa/speed.js"):
+              html = html.replace("</body></html>", tag + "</body></html>", 1)
+              open(page, "w").write(html)
+              print("Added the Speed to lead tab script to index.html")
+          PY
+      - name: Commit
+        run: |
+          git add booking-qa/speed.json booking-qa/index.html
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh speed to lead snapshot"
+          git push
+      - name: Request a GitHub Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages builds from this push automatically"
