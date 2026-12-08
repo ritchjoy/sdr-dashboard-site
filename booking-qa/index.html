@@ -127,11 +127,7 @@
   <label for="call-transcript">Call transcript</label>
   <textarea id="call-transcript" rows="7" maxlength="40000" minlength="20" required placeholder="Paste the original transcript and any follow-up transcripts in call order"></textarea>
   <p class="minor">Scoring sends the transcript to Claude and uses API credits. The dashboard saves the result by call ID.</p>
-  <div id="qa-access-field" hidden>
-    <label for="qa-team-link">Team scoring link</label>
-    <input type="password" id="qa-team-link" autocomplete="off" spellcheck="false" placeholder="Paste the private link shared by Ritch">
-    <p class="minor">Use the original team link to submit from this tab. Your transcript stays in this form until you submit with team access.</p>
-  </div>
+  <p id="qa-access-help" class="minor" hidden>Open the team dashboard to score this call with your existing team access. This draft will stay open here.</p>
   <div class="lookup-controls"><button type="submit">Score call</button></div>
 </form>
 <section id="new-score" class="call-lookup" aria-live="polite" hidden></section>
@@ -749,7 +745,7 @@ function openFollowUp(review) {
   }
   ++lookupRequest;
   checkedCallId = review.id;
-  showTeamLinkField(false);
+  showTeamScoringAction(false);
   byId('booking-lead').value = review.missingLead ? '' : review.lead;
   byId('booking-rep').value = review.rep;
   byId('callback-links').value = '';
@@ -838,24 +834,11 @@ function qaFetch(path, options = {}, token = teamAccessToken) {
   if (token) headers.set('Authorization','Bearer ' + token);
   return fetch(new URL(path, qaOrigin), {...options, headers, credentials:'omit', referrerPolicy:'no-referrer'});
 }
-function showTeamLinkField(show) {
-  byId('qa-access-field').hidden = !show;
-  byId('qa-team-link').required = show;
-  byId('qa-team-link').value = '';
-}
-
-async function verifyTeamLink(value, callId) {
-  let url;
-  try { url = new URL(value.trim()); } catch { /* Show the same hint for an incomplete link. */ }
-  const match = url && [location.origin, qaOrigin].includes(url.origin) && /^#team=([a-f0-9]{64})$/.exec(url.hash);
-  if (!match) throw Error('Paste the original team scoring link from Ritch. The regular dashboard address cannot authorize scoring.');
-  const response = await qaFetch('/api/qa/' + callId, {}, match[1]);
-  if (!response.ok) throw Error('Could not verify the team link. Your transcript is still here. Try again.');
-  const data = await response.json();
-  if (data.teamRequired || typeof data.canScore !== 'boolean') throw Error('This team link is invalid or expired. Paste a fresh team scoring link from Ritch.');
-  if (!data.canScore) throw Error('The scoring service is unavailable. Your transcript is still here.');
-  rememberTeamAccess(match[1]);
-  lastTeamAccess = true;
+function showTeamScoringAction(needsAccess) {
+  byId('qa-access-help').hidden = !needsAccess;
+  const button = transcriptForm.querySelector('button[type="submit"]');
+  button.textContent = needsAccess ? 'Open team scoring' : 'Score call';
+  button.formNoValidate = needsAccess;
 }
 async function startQa() {
   const invite = /^#team=([a-f0-9]{64})$/.exec(location.hash);
@@ -1042,7 +1025,7 @@ byId('call-lookup').addEventListener('submit', async event => {
   const id = hubSpotCallId(byId('call-link').value.trim());
   const requestNumber = ++lookupRequest;
   checkedCallId = '';
-  showTeamLinkField(false);
+  showTeamScoringAction(false);
   transcriptBox.value = '';
   byId('booking-lead').value = '';
   byId('booking-rep').value = '';
@@ -1084,8 +1067,8 @@ byId('call-lookup').addEventListener('submit', async event => {
     } else if (data.teamRequired) {
       checkedCallId = id;
       transcriptForm.hidden = false;
-      showTeamLinkField(true);
-      lookupStatus.textContent = 'Paste the call transcript below. Add your team scoring link before selecting Score call.';
+      showTeamScoringAction(true);
+      lookupStatus.textContent = 'Paste your transcript below. Team access is required to save a new score.';
       transcriptBox.focus();
     } else if (data.grade) {
       showNewScore(data.id || id, data.grade);
@@ -1107,6 +1090,14 @@ transcriptForm.addEventListener('submit', async event => {
   const requestNumber = lookupRequest;
   const callId = checkedCallId;
   const button = transcriptForm.querySelector('button');
+  if (!byId('qa-access-help').hidden) {
+    const target = new URL('/booking-qa/', qaOrigin);
+    target.searchParams.set('review', callId);
+    target.hash = 'qa';
+    window.open(target.href, '_blank', 'noopener,noreferrer');
+    lookupStatus.textContent = 'Team scoring opened in a new tab. Copy your transcript there. SDRs can also open their original team dashboard link.';
+    return;
+  }
   const links = byId('callback-links').value.trim();
   const relatedIds = links ? links.split(/\r?\n/).map(line => hubSpotCallId(line.trim())) : [];
   if (relatedIds.some(id => !id) || relatedIds.length > 12) {
@@ -1116,13 +1107,6 @@ transcriptForm.addEventListener('submit', async event => {
   button.disabled = true;
   lookupStatus.textContent = 'Scoring the call…';
   try {
-    if (!byId('qa-access-field').hidden) {
-      lookupStatus.textContent = 'Checking team access…';
-      await verifyTeamLink(byId('qa-team-link').value, callId);
-      if (requestNumber !== lookupRequest) return;
-      showTeamLinkField(false);
-      lookupStatus.textContent = 'Scoring the call…';
-    }
     const response = await qaFetch('/api/qa/' + callId, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -1135,8 +1119,8 @@ transcriptForm.addEventListener('submit', async event => {
     });
     const data = await response.json();
     if (response.status === 403 && requestNumber === lookupRequest) {
-      showTeamLinkField(true);
-      throw Error('Team access is required. Paste a current team scoring link below and select Score call again.');
+      showTeamScoringAction(true);
+      throw Error('Team access is required. Select Open team scoring to continue.');
     }
     if (!response.ok) throw new Error(data.message);
     if (requestNumber === lookupRequest) {
