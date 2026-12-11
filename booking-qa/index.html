@@ -133,517 +133,9 @@
 <section id="new-score" class="call-lookup" aria-live="polite" hidden></section>
 </dialog>
 <dialog id="invite-dialog"><form method="dialog"><button class="close" aria-label="Close">×</button></form><h2>Team scoring link</h2><p>Share this link privately with your SDRs. It gives access to coaching details and call submissions for 30 days.</p><label>GitHub team link<input id="invite-url" type="text" readonly style="width:100%"></label><label>Hosted team link<input id="invite-hosted-url" type="text" readonly style="width:100%"></label></dialog>
-<dialog id="guide"><form method="dialog"><button class="close" aria-label="Close scoring guide">×</button></form><p class="eyebrow">BOOKING RUBRIC</p><h2>Scoring guide</h2><h3>New AI reviews</h3><p>Lead sentiment and pain account for 40% of the grade. Active qualification accounts for 30%, current setup for 15%, and next step for 15%.</p><p>A pass requires at least 3/5 in both lead sentiment and pain and active qualification. A weak connection between the pain and the next step belongs in coaching feedback.</p><h3>Previously published reviews</h3><div id="weights"></div><p>These reviews used the five-question checklist and a lead pain threshold of 3/5.</p><p>Disqualified bookings are excluded from the pass-rate denominator. Confirmation-only calls and bookings missing their discovery transcript appear as ungraded. They are excluded from all score metrics. Provisional grades use a summary or a partial transcript.</p></dialog><script>/* Graded reviews transcribed from the team's Nov 23 Call QA report.
+<dialog id="guide"><form method="dialog"><button class="close" aria-label="Close scoring guide">×</button></form><p class="eyebrow">BOOKING RUBRIC</p><h2>Scoring guide</h2><h3>New AI reviews</h3><p>For reviews using the December 7 rubric, current setup and lead sentiment and pain each account for 30%, active qualification for 25%, and next step for 15%.</p><p>A pass requires at least 3/5 in both lead sentiment and pain and active qualification. A weak connection between the pain and the next step belongs in coaching feedback.</p><h3>Previously published reviews</h3><div id="weights"></div><p>These reviews used the five-question checklist and a lead pain threshold of 3/5.</p><p>Disqualified bookings are excluded from the pass-rate denominator. Confirmation-only calls and bookings missing their discovery transcript appear as ungraded. They are excluded from all score metrics. Provisional grades use a summary or a partial transcript.</p></dialog><script>/* Graded reviews transcribed from the team's Nov 23 Call QA report.
    Scores are the published grades, including its rounding conventions. */
-const originalReviews = [
-  ["429768270569","Daniel","Joshua",23,"Inbound","PLG Partial Free Trial",78,[5,3,4,4],"6 trucks","Owner / fleet manager","AM PM ELD, no TMS, Trucker Path on iPads and a custom dispatch website.","Nov 30 at noon ET. The agreed time matches HubSpot.","“I want to track the trucks going from A to Z where they are, how they're going.”","Joshua confirmed all five questions, the meeting time, time zone and email.","Ask what lack of desktop visibility costs in calls or delays. Confirm who else should attend."],
-  ["429649827537","Simon · Cargo Transport","Elena",23,"Inbound","Command",52,[3,2,3,3],"8 trucks reported on this call","Dispatcher; Brian manages the operation","Routes sent by address or Google Maps. ELD unclear. TMS not captured.","Live transfer Nov 23 at 10:15 a.m. ET.","“It will not change anything.”","Simon described a manual routing process but did not describe a problem he wanted to solve. TMS and demo priority were missed.","Ask what happens when a driver needs a route change. Confirm fleet size and involve Brian.","Prior call included unverified integration and market-position claims."],
-  ["428815162053","Emile · Gargaar Express","Elena",20,"Cold outbound","FMCSA Silicon",72,[5,3,3,3],"9 trucks on call; 6 in CRM","Operations manager","Trucker Path for routing. ELD brand uncertain. TMS not established.","Nov 23 at 4 p.m. CT.","“Sometimes the driver GPS doesn't show the best route for fuel saving and stuff.”","Elena confirmed role, fleet size and a fuel-routing problem in the lead’s words.","Ask for a recent example and confirm who approves a purchase."],
-  ["428378789604","Mark · Century Container","Alvin",20,"Cold outbound","FMCSA Silicon",61,[5,2,3,2],"About 5 trucks","President","No ELD yet. Drivers plan their own routes.","Tentative Nov 24 at 2 p.m. ET.","Drivers “have to plan for” parking. Mark did not describe an operational impact.","Alvin covered the script and reached the decision-maker. The agreed next step was tentative.","Ask about the last time parking delayed a driver, then reconfirm the slot and invite."],
-  ["427642670821","Ljupcho · Horizon Freightways","Dennis",20,"Cold outbound","FMCSA Silicon",76,[5,2,5,5],"12 trucks","Owner","ProRite ELD, no TMS, Amazon navigation and scheduled round-trip blocks.","Live handoff to the AE on Nov 20 at 9:45 a.m. ET.","“No challenges because we do on a weekly schedule, so everything is scheduled ahead of time.”","Dennis captured the setup and arranged an immediate handoff. The owner’s stated challenge was recruiting drivers.","Explore what fleet growth would change for dispatch before suggesting savings.","The lead’s ELD cost was used to imply potential savings."],
-  ["427406698214","Rizo · Eagle Express","Franc",19,"Follow-up","TP App Lead Form · inbound script",52,[3,2,3,3],"3 trucks","Role not confirmed","Existing solo Trucker Path account. Earlier call indicated no ELD. TMS unknown.","Phone call offered after Rizo declined a Zoom demo. Time zone and invite acceptance unconfirmed.","“I don't need the demo for how it works, because I know how it works.”","Franc adapted the format on a follow-up. Position and TMS remained unknown.","Find out who manages the fleet account and what is difficult about connecting the trucks.","The September calls included pricing and discount quotes."],
-  ["427212794602","Petro · RPC Transportation","Elena",19,"Cold outbound","FMCSA Silicon",58,[5,2,2,2],"3 trucks","Unconfirmed","ELD brand unclear. TMS, navigation and operation type missing.","Agreed callback Nov 20 at 3 p.m. PT. CRM meeting was at 1 p.m. PT.","“I don't have any challenge.”","Elena covered the script. Petro asked for a callback while busy.","Correct the two-hour discrepancy and establish what would make a demo worthwhile.","Callback and booked meeting times conflict."],
-  ["427198853832","Alkeen · Ruth Trucking","Elena",19,"Cold outbound","FMCSA Silicon",75,[5,3,4,3],"5 trucks","Owner’s family member; brother handles dispatch","Likely Motive ELD. Amazon app on Amazon loads; drivers use GPS otherwise.","Nov 19 at 5 p.m. CT. Brother’s attendance unconfirmed.","“Getting home early.”","Elena captured the routing setup and reached a family contact who named a real concern.","Ask the dispatcher what keeps drivers out late and confirm he will attend."],
-  ["427191971519","Eric · Omega Express","Joshua",19,"Inbound","Homepage Form",67,[5,2,4,3],"3 reported; 11 in CRM","Dispatcher","Samsara, no TMS, drivers handle navigation.","Agreed 12:30 p.m. CT; CRM showed 5:15 p.m. CT on Nov 19.","“Nothing quickly comes to mind.”","Joshua asked about headaches and costs. Eric’s main concern was load rates and markets.","Reconcile the meeting time and include Matthew, who requested the demo."],
-  ["427147254471","Frank · Omega Express","Joshua",19,"Inbound","Homepage Form",41,[3,1,1,4],"About 15 trucks","Dispatcher","ELD and TMS missing on this call.","Nov 19 at 5:30 p.m. CT. A second booking for the same company.","Frank wanted to see safe routes and restricted-road avoidance. No pain question was recorded.","Joshua identified a demo topic. Only the first three minutes of the eight-minute call were transcribed.","Reconcile the two bookings and confirm the operational problem with the decision-maker.","Partial transcript limits the review."],
-  ["427119829717","Teo · Quality Wheels","Elena",19,"Inbound","Command",60,[3,3,3,3],"6–7 trucks","Dispatcher","Samsara for driver monitoring. CEO developing an in-house app.","Nov 20 at noon CT. Time matches; attendance remained tentative.","“It doesn't affect so much. I don't have any complaints.”","Elena followed up on pain and identified the in-house project. TMS and demo priority were missed.","Ask what the in-house app covers and secure a specific reason for the AE conversation.","Samsara integration was presented as confirmed."],
-  ["427100425959","Daniel · Illinois carrier","Joshua",19,"Cold outbound","FMCSA Silicon",86,[5,4,4,4],"8 reported; 7 in CRM","Dispatcher","Swift ELD as transcribed. Route changes sent by text. TMS not named.","Nov 19 at 4:30 p.m. CT; Daniel attending alone.","Load changes meant 30–60 minutes chasing a broker for the rate confirmation. Missed instructions led to missing BOLs and skipped stops.","Joshua tied the demo to a specific dispatch problem with a measurable time cost.","Confirm who signs off and invite them to see the route-change workflow."],
-  ["426468752094","Nick · Koenig Strategic","Dennis",18,"Follow-up","FMCSA Silicon · cold script",67,[5,2,4,3],"3 trucks; none operating","Owner","Motive for ELD and TMS. Google Maps or Apple Maps. No hauling for about six months.","Rebooked for Nov 19 at 10 a.m. CT. Invite showed 9 a.m. ET.","“I don't have any trucks running right now.”","Dennis captured the tools and followed up after a missed demo. The fleet was inactive.","Confirm that a fleet is operating before booking and verify the time zone.","Time-zone conversion and unsupported safety and savings claims.","Disqualified"],
-  ["426252422886","Zoe","Franc",18,"Inbound","PLG Partial Free Trial",58,[4,2,4,2],"5 trucks","Dispatcher; boss decides","Motive for ELD and tracking, no TMS.","Invite and HubSpot show different dates and times. Demo acceptance unconfirmed.","Summary describes interest in navigation and truck-stop information. No operational problem recorded.","The original reviewer graded the HubSpot summary because the transcript was unavailable.","Reconcile the invite and ask the decision-maker to confirm attendance.","Provisional review based on a call summary."],
-  ["425253251824","Abdullahi · NOGOB","Alvin",17,"Cold outbound","FMCSA Silicon",61,[5,2,2,3],"8 trucks","Fleet manager","ELD/GPS used to send routes. Brand and TMS missing.","Agreed Nov 20 at 10 a.m. CT. HubSpot was 40 minutes later.","“I used one time, very expensive.”","Alvin explained relevant features and covered the script. The lead was driving and did not identify a concrete pain.","Offer a callback when the lead says they are driving. Confirm the agreed time in HubSpot.","The lead said he was driving three times."]
-].map(([id,lead,rep,day,type,source,score,parts,fleet,role,setup,demo,pain,summary,coach,flag,override]) => ({
-  id,lead,rep,day,type,source,score,parts,fleet,role,setup,demo,pain,summary,coach,flag,
-  date:'2026-11-'+String(day).padStart(2,'0'),result:override || (parts[0]===5&&parts[1]>=3?'Passed':'Failed'),
-  provisional:id==='426252422886'
-}));
-
-const recentReviews = [
-  {
-  "id": "433419031260",
-  "callOnly": true,
-  "lead": "Danny · booking call",
-  "rep": "Elena",
-  "date": "2026-12-03",
-  "type": "Outbound",
-  "source": "Lead source unverified",
-  "parts": [
-    4,
-    1,
-    4,
-    4
-  ],
-  "fleet": "Danny reported 11–12 trucks, depending on driver availability (1:00).",
-  "role": "Danny discussed operations and identified another person as the boss. His purchasing authority was unconfirmed.",
-  "setup": "Drivers use phone GPS. Danny described dashcams and office tracking, and said the fleet has no TMS. The ELD provider was unclear.",
-  "demo": "Danny agreed to a Zoom demo for the following day at 2 p.m. Elena repeated Eastern time and offered to send the invite. Attendance was unverified.",
-  "pain": "At 2:02–2:06 Danny said operations were running well. At 2:39 he described the visibility his team already had. Elena explored routing and fuel, but Danny never identified a problem he wanted the demo to solve.",
-  "summary": "Elena confirmed fleet size, explored current tools and secured a meeting time. She moved to the demo without establishing a lead-stated problem or a specific demo priority.",
-  "coach": "When Danny says the setup works well, ask whether there is anything his current system still makes him do by hand. If he identifies something, ask for the last example and agree what the demo should show."
-},
-  {
-  "id": "433459557105",
-  "callOnly": true,
-  "lead": "Adam · booking call",
-  "rep": "Alvin",
-  "date": "2026-12-03",
-  "type": "Trial follow-up",
-  "source": "Fleet navigation trial mentioned on call",
-  "parts": [
-    5,
-    2,
-    5,
-    4
-  ],
-  "fleet": "Two box trucks, repeated back by Alvin at 0:53.",
-  "role": "Helps run logistics for his father’s business.",
-  "setup": "Local loads, phone GPS, no ELD or TMS (5:48–6:52).",
-  "demo": "12:30 p.m. Eastern agreed. Alvin said he would email the invitation. Attendance unverified.",
-  "pain": "At 5:03 Adam said, “It’s my load board.” Alvin asked about finding loads, then moved to fuel and parking before Adam explained the problem or its impact. At 6:15 Adam said he wanted a dispatch service. The call never established how fleet navigation would help with that need.",
-  "summary": "Alvin covered fleet, role, pain and current tools and confirmed the appointment. The pain score is 2/5 because the business impact and fit for the proposed demo remained unclear. Qualified booking credit is pending.",
-  "coach": "At 5:03, ask what happened the last time the load board let him down. If he wants someone to find freight for him, clarify that expectation before pitching fleet navigation."
-},
-  {
-    "id": "431112087249",
-    "dealId": "376483873504",
-    "lead": "Terrance Jordan",
-    "rep": "Elena",
-    "date": "2026-11-25",
-    "type": "Follow-up",
-    "source": "FMCSA",
-    "parts": [
-      5,
-      2,
-      4,
-      4
-    ],
-    "fleet": "6 trucks",
-    "role": "Owner/operator",
-    "setup": "On Nov 24 he described a recurring route, an ELD and no TMS.",
-    "demo": "Elena arranged a three-way demo Nov 25. The deal is marked attended.",
-    "pain": "Nov 24, 5:10 — Terrance said he was on a tight budget. He did not identify a routing problem on his recurring work.",
-    "summary": "Elena gathered the setup on the first call and secured the handoff on the second.",
-    "coach": "When a lead raises budget, ask what operating cost they want to change before offering a demo.",
-    "provisional": false,
-    "related": [
-      "430782859972",
-      "Nov 24 discovery call"
-    ],
-    "handoff": {
-      "owner": "Princess Florendo",
-      "collaborators": [
-        "MariaElena Visitacion"
-      ],
-      "assigned": "2026-12-01T14:42:27.274Z"
-    }
-  },
-  {
-    "id": "431104513726",
-    "dealId": "376483873520",
-    "lead": "Sean Chiarodo · Alliance Exposition",
-    "rep": "Alvin",
-    "date": "2026-11-25",
-    "type": "Follow-up",
-    "source": "PLG Partial Free Trial",
-    "parts": null,
-    "fleet": "54 in the deal",
-    "role": "Role unverified",
-    "setup": "Sean described a problem completing the demo registration form. Fleet workflow was not discussed in the confirmation.",
-    "demo": "Nov 25 at noon ET. The deal is marked attended.",
-    "pain": "At 1:30 Sean explained where the signup form stopped working.",
-    "summary": "The appointment existed before Alvin called. The transcript verifies attendance intent and delivery of the link. Original booking discovery is unavailable.",
-    "coach": "Pass the form issue to the specialist so Sean can start the session where he got stuck.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Edrick Roxas",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-11-25T17:38:29.104Z"
-    }
-  },
-  {
-    "id": "431138768615",
-    "dealId": "376490337979",
-    "lead": "Michael Chase · Violette View Trucking",
-    "rep": "Joshua",
-    "date": "2026-11-25",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      3,
-      4,
-      4
-    ],
-    "fleet": "10 on call; 5 in CRM",
-    "role": "Owner, dispatcher and occasional driver",
-    "setup": "Paper logs, no ELD, directions by text and Garmin GPS.",
-    "demo": "Chase discussed Dec 1 at 4 p.m. ET, then accepted an immediate connection to John. The deal is marked attended.",
-    "pain": "5:57 — “Really just being efficient with routes. So, yeah, to maximize profit potential.”",
-    "summary": "Joshua established who manages routing and how drivers receive instructions. Chase did not quantify wasted miles.",
-    "coach": "Ask for one recent route that cost more than planned and use it in the handoff.",
-    "flag": "The stored Nov 24 demo date precedes the Nov 25 call. Reconcile the date and fleet count.",
-    "provisional": false,
-    "handoff": {
-      "owner": "John Michael Inocencio",
-      "collaborators": [
-        "Joshua Vosotros"
-      ],
-      "assigned": "2026-11-25T19:50:32.553Z"
-    }
-  },
-  {
-    "id": "432025480946",
-    "dealId": "376488664806",
-    "lead": "Alex Spasov · VZ Expedite",
-    "rep": "Alvin",
-    "date": "2026-11-30",
-    "type": "Follow-up",
-    "source": "PLG Partial Free Trial",
-    "parts": null,
-    "fleet": "8 on call; 3 in CRM",
-    "role": "Owner / safety manager",
-    "setup": "Several drivers already use Trucker Path individually.",
-    "demo": "Nov 30 at 1:30 p.m. CT. The deal is marked attended.",
-    "pain": "Alex wanted to compare fleet pricing against his drivers’ individual subscriptions.",
-    "summary": "Alvin opened by confirming an existing appointment. He established the fleet’s pricing question and clarified the time zone. The original booking conversation is unavailable.",
-    "coach": "Give the specialist the current number of individual subscriptions and the features Alex wants to compare.",
-    "provisional": false,
-    "handoff": {
-      "owner": "John Michael Inocencio",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-11-30T19:38:15.246Z"
-    }
-  },
-  {
-    "id": "432047996638",
-    "dealId": "376942020293",
-    "lead": "Michael Noorzai",
-    "rep": "Joshua",
-    "date": "2026-11-30",
-    "type": "Inbound",
-    "source": "PLG Partial Free Trial",
-    "parts": [
-      5,
-      3,
-      4,
-      2
-    ],
-    "fleet": "4–5 trucks dispatched; 3 in CRM",
-    "role": "Dispatcher; decision authority disputed on follow-up",
-    "setup": "Multiple load boards, phone GPS and local software. No ELD or formal TMS identified.",
-    "demo": "Dec 1 at 8 a.m. MT. Ryan accepted the invite. Michael later declined to reschedule.",
-    "pain": "16:58 — The prospect asked for five days to try the product before considering a subscription.",
-    "summary": "Joshua identified a preference for market-rate information and an easier interface. The buyer wanted a trial, and the follow-up established that Michael had not personally confirmed the meeting.",
-    "coach": "Confirm who will evaluate the trial and whether that person wants a walkthrough before booking.",
-    "flag": "Dec 1 follow-up: Michael disputed the invitation and declined further scheduling.",
-    "provisional": false,
-    "override": "Disqualified",
-    "related": [
-      "432376776408",
-      "Dec 1 follow-up call"
-    ],
-    "handoff": {
-      "owner": "Edrick Roxas",
-      "collaborators": [
-        "Joshua Vosotros"
-      ],
-      "assigned": "2026-11-30T15:34:43.943Z"
-    }
-  },
-  {
-    "id": "432028772029",
-    "dealId": "376488703691",
-    "lead": "Katie Stanford · Detroit Towing Group",
-    "rep": "Joshua",
-    "date": "2026-11-30",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      3,
-      4,
-      4
-    ],
-    "fleet": "11 on call; 5 in CRM",
-    "role": "Dispatcher",
-    "setup": "Motive ELD. Route changes go through the desk. Some drivers use apps to locate parking.",
-    "demo": "Katie chose Dec 1 at 1 p.m. ET. She emailed to reschedule. A replacement time was pending.",
-    "pain": "4:30 — Katie named paperwork as her biggest challenge after describing how dispatch communicates changes.",
-    "summary": "Joshua connected the demo to route updates and delivery paperwork and confirmed who would attend.",
-    "coach": "Ask which document takes Katie the most time to chase and use that example when rebooking.",
-    "flag": "The deal says no-show. Katie requested a reschedule before the meeting.",
-    "provisional": false,
-    "handoff": {
-      "owner": "John Michael Inocencio",
-      "collaborators": [
-        "Joshua Vosotros"
-      ],
-      "assigned": "2026-11-30T19:24:49.667Z"
-    }
-  },
-  {
-    "id": "432213484225",
-    "dealId": "376488729292",
-    "lead": "Nadege",
-    "rep": "Alvin",
-    "date": "2026-11-30",
-    "type": "Inbound",
-    "source": "PLG Partial Free Trial",
-    "parts": [
-      5,
-      3,
-      3,
-      5
-    ],
-    "fleet": "3 trucks",
-    "role": "Manager",
-    "setup": "ELD in use, drivers use phone GPS, dispatcher handles load management. TMS was asked about but remained unclear.",
-    "demo": "Nov 30 live handoff to the specialist. The deal is marked attended.",
-    "pain": "1:30 — “Getting the right load.”",
-    "summary": "Alvin checked whether fuel or restrictions also mattered, accepted Nadege’s answer and briefed the specialist on loads.",
-    "coach": "Ask what makes a load right for her trucks so the specialist can show a relevant lane or rate.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Marron Jarabejo",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-11-30T22:18:12.448Z"
-    }
-  },
-  {
-    "id": "432756127456",
-    "dealId": "377709519588",
-    "lead": "Behruz Baynakulov · SSB Cargo",
-    "rep": "Alvin",
-    "date": "2026-12-01",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      2,
-      4,
-      4
-    ],
-    "fleet": "40 on call; 10 in CRM",
-    "role": "Owner",
-    "setup": "Sleeper fleet. Delta ELD for hours of service and Garmin devices for drivers.",
-    "demo": "Dec 3 at 9 a.m. ET. The meeting record matches the time agreed.",
-    "pain": "4:35–5:06 — Fuel savings was selected from suggested topics. The owner gave no example of fuel waste.",
-    "summary": "Alvin established how the fleet navigates and secured a specific time. The size discrepancy matters for the handoff.",
-    "coach": "Ask where fueling decisions currently cost the fleet money and verify how many trucks should be included.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Marron Jarabejo",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-12-01T17:33:24.662Z"
-    }
-  },
-  {
-    "id": "432656631508",
-    "dealId": "377708079858",
-    "lead": "Tyrone",
-    "rep": "Elena",
-    "date": "2026-12-01",
-    "type": "Inbound",
-    "source": "PLG Partial Free Trial",
-    "parts": [
-      3,
-      2,
-      3,
-      3
-    ],
-    "fleet": "1 currently managed per call; 3 in CRM",
-    "role": "Owner / driver",
-    "setup": "Motive ELD. The call referenced both gas and diesel equipment. Active unit count needs reconciliation.",
-    "demo": "Elena arranged an immediate connection. The deal is marked attended Dec 1. A separate meeting entry lists Dec 2.",
-    "pain": "3:36–3:53 — Tyrone described wanting diesel vehicles. Elena reframed this as a question about fuel prices.",
-    "summary": "The available transcript covers the first 5:10 and ends while he waits for the AE. Fleet, role and ELD are audible; TMS and demo priority could not be verified.",
-    "coach": "Reflect the equipment issue in Tyrone’s words and ask whether a fuel-price comparison would actually help.",
-    "flag": "Partial transcript. The score reflects the available segment.",
-    "provisional": true,
-    "handoff": {
-      "owner": "Angelica Galez",
-      "collaborators": [
-        "MariaElena Visitacion"
-      ],
-      "assigned": "2026-12-01T17:34:26.674Z"
-    }
-  },
-  {
-    "id": "432887160539",
-    "dealId": "377743897285",
-    "lead": "Norman Dunston · D & S Transport",
-    "rep": "Joshua",
-    "date": "2026-12-01",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      4,
-      4,
-      4
-    ],
-    "fleet": "2 on call; 3 in CRM",
-    "role": "Owner / driver, shares driving with his father",
-    "setup": "Manual dispatch for local flatbeds. ELD-exempt. Routes must accommodate road weight limits.",
-    "demo": "Originally Dec 2 at noon CT. The deal says no-show. Team follow-up reported a new slot Dec 4 at 3 p.m. CT.",
-    "pain": "2:44 — “Sometimes we get caught on low tonnage roads.” At 5:45 Norman also named fuel.",
-    "summary": "Joshua tied route restrictions to a relevant demo, acknowledged the owner’s traffic constraint and confirmed a time zone.",
-    "coach": "Bring a local low-tonnage road example. Verify both the fleet count and the replacement invite.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Angelica Galez",
-      "collaborators": [
-        "Joshua Vosotros"
-      ],
-      "assigned": "2026-12-01T21:43:09.025Z"
-    }
-  },
-  {
-    "id": "433267040956",
-    "dealId": "378321285854",
-    "lead": "Ranjot Singh · Cheema Trucking VA",
-    "rep": "Alvin",
-    "date": "2026-12-02",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      2,
-      4,
-      2
-    ],
-    "fleet": "2 running and 4 parked per call; 8 in CRM",
-    "role": "Owner / dispatcher",
-    "setup": "Reefer operation using a tracking platform, brokers and local/interstate routes.",
-    "demo": "Dec 8 afternoon ET was agreed. HubSpot lists 3 p.m. ET; that exact hour was not confirmed on the call.",
-    "pain": "3:12–3:41 — The challenge was finding drivers for parked trucks. No routing problem was established.",
-    "summary": "Alvin clarified active versus parked equipment and asked what else could improve. The demo offer still focused on routing.",
-    "coach": "Confirm one problem the demo can address and read back the exact start time before sending the invite.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Gian Angeles",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-12-02T18:01:00.159Z"
-    }
-  },
-  {
-    "id": "433333074677",
-    "dealId": "378201594602",
-    "lead": "Murad Khan · Pacific Liquid Carrier",
-    "rep": "Alvin",
-    "date": "2026-12-02",
-    "type": "Cold outbound",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      4,
-      4,
-      4
-    ],
-    "fleet": "5 on call; 3 in CRM",
-    "role": "Dispatcher",
-    "setup": "Motive tracks the fleet. Most routes are familiar. Drivers use different navigation tools, including Google Maps.",
-    "demo": "Dec 7 at 2 p.m. ET. The HubSpot meeting matches. Murad agreed to an informational demo.",
-    "pain": "8:25 — “Unnecessary routes … the driver, they're going to do their own thing.” He also described a driver relying on Google Maps.",
-    "summary": "Alvin let Murad explain why major highways matter and identified a case for comparing planned and driven routes. Purchase interest remained limited.",
-    "coach": "Use one actual driver deviation in the demo and ask what it cost in miles or time.",
-    "provisional": false,
-    "handoff": {
-      "owner": "Genghis Tan",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-12-02T20:19:13.866Z"
-    }
-  },
-  {
-    "id": "430540121842",
-    "lead": "Daniel · ZHR Transport",
-    "rep": "Unverified",
-    "date": "2026-11-24",
-    "type": "Unverified",
-    "source": "Unverified",
-    "parts": null,
-    "fleet": "Unverified",
-    "role": "Unverified",
-    "setup": "The original booking transcript was unavailable.",
-    "demo": "The Nov 25 follow-up confirms a demo had been scheduled. The lead asked to move it to Monday. A Dec 1 call found the meeting still outstanding.",
-    "pain": "The follow-up calls address scheduling only.",
-    "summary": "Alvin logged the Nov 24 call as Demo Booked. No linked deal was found to confirm the Deal Collaborator.",
-    "coach": "Reconcile the deal and agreed time zone before assigning booking credit.",
-    "related": [
-      "431139556077",
-      "Nov 25 rescheduling call"
-    ]
-  },
-  {
-    "id": "433277003494",
-    "dealId": "378323436220",
-    "lead": "Parlad Gurung · GRG Transport",
-    "rep": "Alvin",
-    "date": "2026-12-02",
-    "type": "Follow-up",
-    "source": "FMCSA Silicon",
-    "parts": [
-      5,
-      2,
-      4,
-      4
-    ],
-    "fleet": "10 trucks in discovery and 10 seats on the deal. Alvin referred to 5 trucks on the callback.",
-    "role": "Owner",
-    "setup": "Regional routes between the Midwest and New England. Drivers use GPS independently. The owner said it already handles truck dimensions and traffic.",
-    "demo": "Friday, December 11 at 4 p.m. Eastern. On the callback at 3:01, Parlad corrected the date to the following Friday. Alvin repeated December 11 and Parlad agreed.",
-    "pain": "Discovery call, 3:47–4:23. Parlad identified winter storms and traffic. He said drivers already see traffic ahead and described no specific disruption or cost.",
-    "coach": "When Parlad mentions winter storms, ask what happened on the last affected load. Use his answer to set one concrete demo objective. Confirm whether the demo should cover five trucks or ten.",
-    "summary": "Alvin covered fleet size, role, routing, GPS and priorities on the inbound conversation. On the outbound callback he answered a pricing question, offered a demo and confirmed the date. The 70/100 rubric score reflects both transcripts. The lead-pain score is below the booking pass threshold.",
-    "related": [
-      "433337005810",
-      "Open inbound discovery call"
-    ],
-    "provisional": false,
-    "handoff": {
-      "owner": "Edrick Roxas",
-      "collaborators": [
-        "Alvin Melo"
-      ],
-      "assigned": "2026-12-02T22:17:28.921Z"
-    }
-  },
-  {
-  "id": "433588534970",
-  "callOnly": true,
-  "lead": "Silas Figueroa",
-  "rep": "Alvin",
-  "date": "2026-12-03",
-  "type": "Outbound",
-  "source": "Unverified",
-  "parts": [
-    5,
-    2,
-    4,
-    4
-  ],
-  "fleet": "Four trucks (0:37–0:45).",
-  "role": "Fleet manager (0:49–1:01).",
-  "setup": "Drivers use GPS and route experience. Alvin repeated back reefer equipment and Motive ELD. Dispatch software was unverified.",
-  "demo": "Silas requested Monday. Alvin confirmed 9 a.m. Central and Silas agreed at 5:58. Attendance unverified.",
-  "pain": "At 2:51 Silas described wanting shorter routes and travel times. At 5:35 he identified finding good-paying loads as the main challenge. Alvin acknowledged it without asking how rates, deadhead miles, or time affected a recent load.",
-  "summary": "Alvin covered the discovery topics and secured a specific appointment. He offered to demonstrate extra miles on a route, but did not establish that routing costs were hurting this fleet or how the demo would address its freight-rate concern.",
-  "coach": "When Silas mentions good-paying loads, ask what made the last load unprofitable. If extra miles or travel time were a factor, agree to use that route in the demo."
-}
-];
-
-'use strict';
+const publicHistory = [{"id":"review-af328dbd58920ee71663fb93","rep":"Joshua Vosotros","date":"2026-11-23","type":"Inbound","lead":"Joshua Vosotros · Booking review","score":78,"parts":[5,3,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep agreed on the meeting time and checked the routing setup. The lead wanted visibility from a computer.","coaching":"Ask what dispatch has to do when a route is visible only to the driver. Confirm who else needs to see the demo."}},{"id":"review-e9d0d6c4801dade5a3b434d9","rep":"Elena Visitacion","date":"2026-11-23","type":"Inbound","lead":"Elena Visitacion · Booking review","score":52,"parts":[3,2,3,3],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead described manual routing. Discovery ended before the lead identified a problem with that process.","coaching":"Ask how a route change reaches the driver and who is responsible for sending it."}},{"id":"review-42fe77946507f1de7ae1b30f","rep":"Elena Visitacion","date":"2026-11-20","type":"Cold outbound","lead":"Elena Visitacion · Booking review","score":72,"parts":[5,3,3,3],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead connected route planning with a fuel concern. The rep also verified role and fleet size.","coaching":"Ask which fueling decision the lead wants to improve and who will evaluate the proposed change."}},{"id":"review-67f55018cab772e29fe5157b","rep":"Alvin Melo","date":"2026-11-20","type":"Cold outbound","lead":"Alvin Melo · Booking review","score":61,"parts":[5,2,3,2],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep reached the decision-maker and discussed parking. The meeting commitment remained tentative.","coaching":"Ask when parking becomes difficult during a run, then confirm the meeting time together."}},{"id":"review-c82deeb95bd83192efe86d7d","rep":"Dennis Adrian Cruz","date":"2026-11-20","type":"Cold outbound","lead":"Dennis Adrian Cruz · Booking review","score":76,"parts":[5,2,5,5],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep documented the tools and arranged a handoff. The owner’s main concern was recruiting drivers.","coaching":"Ask how hiring changes dispatch’s workload before connecting the concern to a routing feature."}},{"id":"review-527b18fd02fd2f793932476b","rep":"Franc Louie Tan","date":"2026-11-19","type":"Follow-up","lead":"Franc Louie Tan · Booking review","score":52,"parts":[3,2,3,3],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep adapted the follow-up, but account ownership and the dispatch system remained unclear.","coaching":"Ask who manages the fleet account and what they need help connecting."}},{"id":"review-b48f5b991a129b00031b3afd","rep":"Elena Visitacion","date":"2026-11-19","type":"Cold outbound","lead":"Elena Visitacion · Booking review","score":58,"parts":[5,2,2,2],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead was busy and requested a callback. The proposed appointment had a time discrepancy.","coaching":"Read back the local time and ask what the lead would like to accomplish on the next call."}},{"id":"review-a514af3b8152429d0fd594e9","rep":"Elena Visitacion","date":"2026-11-19","type":"Cold outbound","lead":"Elena Visitacion · Booking review","score":75,"parts":[5,3,4,3],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep learned how routes were planned and heard a concern about drivers returning late.","coaching":"Ask the dispatcher what typically keeps a driver out late and confirm who will join."}},{"id":"review-856a7269fd507d7c6c327970","rep":"Joshua Vosotros","date":"2026-11-19","type":"Inbound","lead":"Joshua Vosotros · Booking review","score":67,"parts":[5,2,4,3],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead focused on freight rates. The rep asked about challenges, but the navigation discussion did not establish a fit.","coaching":"Clarify which market or rate decision the lead wants help with, then confirm the attendee and time."}},{"id":"review-e2446449e81635c23ffd8470","rep":"Joshua Vosotros","date":"2026-11-19","type":"Inbound","lead":"Joshua Vosotros · Booking review","score":41,"parts":[3,1,1,4],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The partial transcript established a demo topic but left the operational need unclear.","coaching":"Check for the original conversation and confirm the decision-maker’s reason for attending."}},{"id":"review-522d12d7afa03e68d9bea03c","rep":"Elena Visitacion","date":"2026-11-19","type":"Inbound","lead":"Elena Visitacion · Booking review","score":60,"parts":[3,3,3,3],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead described an internal software project. Discovery did not establish the scope of the current dispatch system or the demo priority.","coaching":"Ask which tasks the internal app already covers and what the specialist should demonstrate."}},{"id":"review-d60e6e5381e4dce57d4fb0d3","rep":"Joshua Vosotros","date":"2026-11-19","type":"Cold outbound","lead":"Joshua Vosotros · Booking review","score":86,"parts":[5,4,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead described chasing paperwork after route changes. The rep connected that consequence to the demo.","coaching":"Invite the person who approves the workflow and demonstrate how a changed instruction reaches a driver."}},{"id":"review-652e2c9510d85fe7820250e6","rep":"Dennis Adrian Cruz","date":"2026-11-18","type":"Follow-up","lead":"Dennis Adrian Cruz · Booking review","score":67,"parts":[5,2,4,3],"result":"Disqualified","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The follow-up established that the fleet was inactive. The earlier review classified the booking as disqualified.","coaching":"Verify that trucks are operating before booking and read back the time zone."}},{"id":"review-b0f17658be3359ce65d16cb9","rep":"Franc Louie Tan","date":"2026-11-18","type":"Inbound","lead":"Franc Louie Tan · Booking review","score":58,"parts":[4,2,4,2],"result":"Failed","callOnly":false,"provisional":true,"legacyPublic":true,"publicFeedback":{"explanation":"The original review used a call summary. Meeting acceptance and the schedule remained uncertain.","coaching":"Verify the invitation and confirm attendance with the decision-maker."}},{"id":"review-60d4733e5399d1e663a4d361","rep":"Alvin Melo","date":"2026-11-17","type":"Cold outbound","lead":"Alvin Melo · Booking review","score":61,"parts":[5,2,2,3],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead was driving. The rep covered product features but did not establish an operational problem.","coaching":"Offer a safe callback time and use that conversation for discovery."}},{"id":"review-46cc08f00aaec85e0d771744","rep":"Elena Visitacion","date":"2026-12-03","type":"Outbound","lead":"Elena Visitacion · Call review","score":56,"parts":[4,1,4,4],"result":"Failed","callOnly":true,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep confirmed the fleet, tools and meeting time. The lead said the current setup worked and gave no specific demo priority.","coaching":"Ask whether there is a task the lead still has to handle manually. Let that answer guide the next step."}},{"id":"review-443bf638298bd334f6757ef2","rep":"Alvin Melo","date":"2026-12-03","type":"Trial follow-up","lead":"Alvin Melo · Call review","score":73,"parts":[5,2,5,4],"result":"Failed","callOnly":true,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead wanted help finding freight. The rep secured an appointment before clarifying how navigation would address that need.","coaching":"Ask what the lead expected the load board to do. Confirm product fit before offering the demo."}},{"id":"review-ad8a514124cb279f8ea414c4","rep":"Elena Visitacion","date":"2026-11-25","type":"Follow-up","lead":"Elena Visitacion · Booking review","score":70,"parts":[5,2,4,4],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep gathered the setup on the original call and secured the handoff on a follow-up. Budget came up without a clear operating goal.","coaching":"Ask which cost the lead wants to change and how they handle it today."}},{"id":"review-e5dde92dfd557643eebe010e","rep":"Alvin Melo","date":"2026-11-25","type":"Follow-up","lead":"Alvin Melo · Booking review","score":null,"parts":null,"result":"Ungraded","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The call confirmed an existing appointment and delivery of the link. Original booking discovery was unavailable.","coaching":"Give the specialist the issue the lead encountered so the demo can start there."}},{"id":"review-4cbea5f3c12d68c1d785a494","rep":"Joshua Vosotros","date":"2026-11-25","type":"Cold outbound","lead":"Joshua Vosotros · Booking review","score":78,"parts":[5,3,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep established who plans routes and how drivers receive instructions. The lead identified a routing need.","coaching":"Invite the lead to choose a route they want the specialist to compare."}},{"id":"review-0c25ae150757a3f0c492f97b","rep":"Alvin Melo","date":"2026-11-30","type":"Follow-up","lead":"Alvin Melo · Booking review","score":null,"parts":null,"result":"Ungraded","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"This was an appointment confirmation. The lead’s pricing question was clear, but the original discovery was unavailable.","coaching":"Brief the specialist on what the lead wants to compare between individual and fleet subscriptions."}},{"id":"review-689be0794cf2325a0de794ea","rep":"Joshua Vosotros","date":"2026-11-30","type":"Inbound","lead":"Joshua Vosotros · Booking review","score":72,"parts":[5,3,4,2],"result":"Disqualified","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead wanted market-rate information and a trial. Follow-up showed that the intended attendee had not committed to a walkthrough.","coaching":"Confirm who will evaluate the trial and whether they want a meeting."}},{"id":"review-5a1c1721c7935ad642dddaf5","rep":"Joshua Vosotros","date":"2026-11-30","type":"Cold outbound","lead":"Joshua Vosotros · Booking review","score":78,"parts":[5,3,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep connected dispatch updates and delivery paperwork to the demo and confirmed who would attend.","coaching":"Ask which document takes dispatch the most time to obtain and carry it into the handoff."}},{"id":"review-d5838ac5bec9fe977b70d6a7","rep":"Alvin Melo","date":"2026-11-30","type":"Inbound","lead":"Alvin Melo · Booking review","score":78,"parts":[5,3,3,5],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep checked other priorities, heard that loads mattered most, and passed that priority to the specialist.","coaching":"Ask what makes a load a good fit so the specialist can choose a relevant lane."}},{"id":"review-5db3bb82ccbf041e571b23a6","rep":"Alvin Melo","date":"2026-12-01","type":"Cold outbound","lead":"Alvin Melo · Booking review","score":70,"parts":[5,2,4,4],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep established the current navigation setup and secured a time. Fleet size still needed verification.","coaching":"Clarify how the fleet chooses fuel stops and confirm how many trucks the demo should cover."}},{"id":"review-c6bed3002276cce136c49fb3","rep":"Elena Visitacion","date":"2026-12-01","type":"Inbound","lead":"Elena Visitacion · Booking review","score":52,"parts":[3,2,3,3],"result":"Failed","callOnly":false,"provisional":true,"legacyPublic":true,"publicFeedback":{"explanation":"The partial transcript established fleet, role and ELD. The available audio did not verify a dispatch system or demo priority.","coaching":"Reflect the equipment issue back before suggesting a fuel-price comparison."}},{"id":"review-95b40b75a1e063508db77716","rep":"Joshua Vosotros","date":"2026-12-01","type":"Cold outbound","lead":"Joshua Vosotros · Booking review","score":86,"parts":[5,4,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep connected local road restrictions to a relevant demo and confirmed the time zone.","coaching":"Choose one restricted route to demonstrate and verify both the fleet count and replacement invite."}},{"id":"review-582aa7d87592b324b0657286","rep":"Alvin Melo","date":"2026-12-02","type":"Cold outbound","lead":"Alvin Melo · Booking review","score":64,"parts":[5,2,4,2],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep distinguished active and parked equipment. The discussion did not connect the stated priority to the routing demo.","coaching":"Agree on one problem the demo can address and read back the exact start time."}},{"id":"review-bbc9d7acde409f05862b1536","rep":"Alvin Melo","date":"2026-12-02","type":"Cold outbound","lead":"Alvin Melo · Booking review","score":86,"parts":[5,4,4,4],"result":"Passed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead explained why major highways matter. The rep connected that priority to comparing planned and driven routes.","coaching":"Ask which driver deviation the lead would like to compare in the demo."}},{"id":"review-afa08fa08ae9bbfd2ff7cff1","rep":"Unverified","date":"2026-11-24","type":"Unverified","lead":"Unverified · Booking review","score":null,"parts":null,"result":"Ungraded","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The call was tagged as booked. The evidence available for the review did not verify the booking collaborator.","coaching":"Reconcile the deal and agreed time zone before assigning booking credit."}},{"id":"review-0e33e6fa082a6c0d4a9a9e0e","rep":"Alvin Melo","date":"2026-12-02","type":"Follow-up","lead":"Alvin Melo · Booking review","score":70,"parts":[5,2,4,4],"result":"Failed","callOnly":false,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The rep confirmed the setup and handled a pricing question on a callback. The conversation did not establish what winter conditions made difficult.","coaching":"Ask how conditions affect a load, then agree on one thing the demo should show."}},{"id":"review-5f107ce2c8256f9cd76d6a00","rep":"Alvin Melo","date":"2026-12-03","type":"Outbound","lead":"Alvin Melo · Call review","score":70,"parts":[5,2,4,4],"result":"Failed","callOnly":true,"provisional":false,"legacyPublic":true,"publicFeedback":{"explanation":"The lead wanted better-paying loads. The rep discussed shorter routes without establishing how route choice affected that priority.","coaching":"Ask how the lead decides whether a load is worth taking and whether routing influences that decision."}}];
 const byId = id => document.getElementById(id);
 const escapeText = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const dimensions = [['Script questions',30],['Lead pain',40],['Current setup',15],['Next step',15]];
@@ -655,14 +147,8 @@ const weekOf = iso => {
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay()+6)%7);
   return date.toISOString().slice(0,10);
 };
-const additions = recentReviews.map(r => {
-  const score = r.parts ? r.parts.reduce((sum, part, i) => sum + part*dimensions[i][1]/5,0) : null;
-  const result = !r.parts ? 'Ungraded' : r.override || (r.parts[0]===5 && r.parts[1]>=3 ? 'Passed' : 'Failed');
-  return {...r,score,result};
-});
-const publishedReviews = [...additions.reverse(),...originalReviews]
-  .map(r => ({...r,week:weekOf(r.date)}))
-  .sort((a,b)=>b.date.localeCompare(a.date));
+const prepareHistory = rows => rows.map(r=>({...r,week:weekOf(r.date)})).sort((a,b)=>b.date.localeCompare(a.date));
+let publishedReviews = prepareHistory(publicHistory);
 const aiReviews = new Map();
 let reviews = publishedReviews;
 const unique = field => [...new Set(reviews.map(r => r[field]))].sort();
@@ -678,6 +164,8 @@ selectOptions('week','All weeks',unique('week').reverse());
 selectOptions('result','All results',['Passed','Failed','Disqualified','Ungraded']);
 selectOptions('type','All call types',unique('type'));
 let selected = reviews[0].id;
+let userSelectedReview = false;
+let sharedReviewsLoaded = false;
 function hubSpotCallId(value) {
   if (/^\d+$/.test(value)) return value;
   try {
@@ -692,8 +180,14 @@ function hubSpotCallId(value) {
     return '';
   }
 }
+const publicKeys = new Map();
+async function rememberPublicKey(id) {
+  if (!id || publicKeys.has(id)) return;
+  const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));
+  publicKeys.set(id, 'review-' + Array.from(new Uint8Array(bytes)).slice(0,12).map(b=>b.toString(16).padStart(2,'0')).join(''));
+}
 function matchesCall(review, id) {
-  return String(review.id) === id || String(review.related?.[0] || '') === id || Boolean(review.relatedIds?.includes(id));
+  return publicKeys.get(id) === review.id || String(review.id) === id || String(review.related?.[0] || '') === id || Boolean(review.relatedIds?.includes(id));
 }
 const filtered = () => {
   const query = byId('query').value.trim().toLowerCase();
@@ -763,6 +257,13 @@ function renderDetails(r){
     byId('clear').onclick=()=>{['rep','week','result','type','query'].forEach(k=>byId(k).value='');render();};
     return;
   }
+  if (r.legacyPublic) {
+    const title = {Passed:'Why this call passed',Failed:'Why this call failed',Disqualified:'Why this booking was disqualified',Ungraded:'Why this call was ungraded'}[r.result];
+    byId('detail').innerHTML = `<div class="detailHead"><div><span class="tag ${e(r.result.toLowerCase())}">${e(r.result)}</span><h2>${e(r.lead)}</h2><p>${e(formatDate(r.date,true))} · ${e(r.type)}</p></div><div class="total"><b>${e(r.score ?? '—')}</b><small>/ 100</small></div></div>
+      <section class="section"><h3>${e(title)}</h3><p>${e(r.publicFeedback.explanation)}</p>${r.provisional ? '<p>Provisional review.</p>' : ''}</section>
+      <section class="section">${r.parts ? '<h3>Score breakdown</h3><dl class="facts">'+dimensions.map(([n,weight],i)=>'<div><dt>'+e(n)+' · '+weight+'%</dt><dd>'+r.parts[i]+'/5</dd></div>').join('')+'</dl>' : ''}<div class="coach"><h3>What to try on the next call</h3><p>${e(r.publicFeedback.coaching)}</p></div></section>`;
+    return;
+  }
   if (r.ai) {
     renderAiDetails(r);
     return;
@@ -799,13 +300,15 @@ function render(){
 byId('list').addEventListener('click',event=>{
   const row=event.target.closest('button[data-id]');
   if(!row)return;
+  userSelectedReview = true;
   selected=row.dataset.id;
   byId('list').querySelector('[aria-current="true"]')?.setAttribute('aria-current','false');
   row.setAttribute('aria-current','true');
   renderDetails(reviews.find(r=>r.id===selected));
 });
 ['rep','week','result','type'].forEach(k=>byId(k).addEventListener('change',render));
-byId('query').addEventListener('input',()=>{
+byId('query').addEventListener('input',async ()=>{
+  await rememberPublicKey(hubSpotCallId(byId('query').value.trim()));
   if (hubSpotCallId(byId('query').value.trim())) {
     ['rep','week','result','type'].forEach(key=>{byId(key).value='';});
   }
@@ -877,7 +380,7 @@ function saveAiReview(id, grade) {
     date,
     week: weekOf(date),
     ai: true,
-    callOnly: prior ? Boolean(prior.callOnly) : true,
+    callOnly: grade.bookingVerified ? false : prior ? Boolean(prior.callOnly) : true,
     originalScore: prior?.score,
     summaryOnly: Boolean(grade.summaryOnly),
     lead: prior?.lead || grade.lead || 'HubSpot call ' + id,
@@ -893,6 +396,10 @@ function refreshReviewList() {
     ...aiReviews.values(),
     ...publishedReviews.filter(review => !aiReviews.has(String(review.id))),
   ].sort((a, b) => b.date.localeCompare(a.date) || (b.scoredAt || 0) - (a.scoredAt || 0));
+  if (!sharedReviewsLoaded && aiReviews.size) {
+    if (!userSelectedReview && !byId('query').value) selected = reviews[0].id;
+    sharedReviewsLoaded = true;
+  }
   selectOptions('rep', 'All SDRs', unique('rep'));
   selectOptions('week', 'All weeks', unique('week').reverse());
   selectOptions('type', 'All call types', unique('type'));
@@ -922,6 +429,10 @@ async function syncSavedReviews() {
         lookupStatus.textContent = 'Team access confirmed. Select Score call to submit here.';
       }
       if (!after && (typeof lastTeamAccess === 'boolean' && lastTeamAccess !== page.team)) { aiReviews.clear(); changed = true; }
+      if (!after && (page.team !== lastTeamAccess || page.team && Array.isArray(page.history))) {
+        publishedReviews = prepareHistory(page.team && Array.isArray(page.history) ? page.history : publicHistory);
+        changed = true;
+      }
       lastTeamAccess = page.team;
       if (teamAccessToken && !page.team) {
         rememberTeamAccess('');
@@ -930,7 +441,7 @@ async function syncSavedReviews() {
         throw Error('The team scoring link expired. Ask Ritch for a fresh link.');
       }
       for (const {id, grade} of page.reviews) {
-        if (!aiReviews.has(id) || aiReviews.get(id).scoredAt !== grade.scoredAt || (grade.publicFeedback && !aiReviews.get(id).publicFeedback) || (aiReviews.get(id).missingLead && grade.lead)) {
+        if (!aiReviews.has(id) || (grade.rep && aiReviews.get(id).rep !== grade.rep) || aiReviews.get(id).scoredAt !== grade.scoredAt || (grade.publicFeedback && !aiReviews.get(id).publicFeedback) || (aiReviews.get(id).missingLead && grade.lead)) {
           changed = saveAiReview(id, grade) || changed;
         }
       }
@@ -1078,6 +589,8 @@ byId('call-lookup').addEventListener('submit', async event => {
     lookupStatus.textContent = 'Enter a direct HubSpot link to a call or a call ID.';
     return;
   }
+  await rememberPublicKey(id);
+  if (requestNumber !== lookupRequest) return;
   const matches = reviews.filter(review => matchesCall(review, id));
   const match = matches.find(review => String(review.id) === id && review.parts)
     || matches.find(review => review.parts) || matches[0];
@@ -1097,7 +610,13 @@ byId('call-lookup').addEventListener('submit', async event => {
     const data = await response.json();
     if (requestNumber !== lookupRequest) return;
     if (!response.ok) throw new Error(data.message);
-    if (data.publicReview) {
+    if (data.historicalPublicId) {
+      byId('query').value = '';
+      selected = data.historicalPublicId;
+      refreshReviewList();
+      byId('submission').close();
+      byId('detail').scrollIntoView({block:'nearest'});
+    } else if (data.publicReview) {
       const review = data.publicReview;
       saveAiReview(review.id,review.grade);
       byId('query').value = '';
@@ -1245,14 +764,14 @@ function drawTrackedCalls() {
     const actions = tr.insertCell();
     if (review) {
       const link = document.createElement('a');
-      link.href = '?review=' + encodeURIComponent(review.id) + '#qa';
+      link.href = '?review=' + encodeURIComponent(id) + '#qa';
       link.textContent = 'View review';
       actions.append(link, document.createTextNode(' '));
     }
     const callback = document.createElement('button');
     callback.type = 'button';
     callback.textContent = 'Check score / add callback';
-    callback.onclick = () => openSubmission({id:review?.id || id,lead:label});
+    callback.onclick = () => openSubmission({id,lead:label});
     actions.append(callback);
     const remove = document.createElement('button');
     remove.type = 'button';
@@ -1279,7 +798,7 @@ byId('track-form').onsubmit = event => {
   if (!id) { byId('track-feedback').textContent = 'Enter a HubSpot call review link or call ID from the team account.'; input.focus(); return; }
   readTrackedCalls();
   const review = reviews.find(row => matchesCall(row,id)) || recentByCall.get(id);
-  const primary = String(review?.id || id);
+  const primary = String(review && /^\d+$/.test(review.id) ? review.id : id);
   trackedCalls = [primary,...trackedCalls.filter(item => item !== primary && item !== id)];
   byId('track-feedback').textContent = 'Tracking this call on this device.';
   saveTrackedCalls();
@@ -1453,3 +972,4 @@ syncSection();
   window.addEventListener('focus', () => { if (!byId('performance').hidden) loadPerformance(); });
 })();
 </script><script src="speed.js"></script></body></html>
+
